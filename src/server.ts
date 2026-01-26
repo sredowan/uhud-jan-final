@@ -30,6 +30,26 @@ process.on('unhandledRejection', (reason, promise) => {
     console.error('Unhandled Rejection at:', promise, 'reason:', reason);
 });
 
+
+// Helper for safely parsing JSON that might be double-stringified
+const safeParseJSON = (val: any) => {
+    if (typeof val === 'string') {
+        try {
+            let parsed = JSON.parse(val);
+            // Handle double-encoded JSON (if it parses to a string, parse again)
+            if (typeof parsed === 'string') {
+                try {
+                    parsed = JSON.parse(parsed);
+                } catch (e) {
+                    // If second parse fails, stick to first result (or empty if invalid)
+                }
+            }
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) { return []; }
+    }
+    return Array.isArray(val) ? val : [];
+};
+
 // 2. Database Init
 let db;
 let pool;
@@ -102,21 +122,14 @@ app.get('/api/projects', ensureDb, async (req, res) => {
 
         const unitsData = await db.query.projectUnits.findMany();
 
-        const safeParse = (val: any) => {
-            if (typeof val === 'string') {
-                try { return JSON.parse(val); } catch (e) { return []; }
-            }
-            return Array.isArray(val) ? val : [];
-        };
-
         const projectsWithUnits = projectsData.map(project => ({
             ...project,
-            buildingAmenities: safeParse(project.buildingAmenities),
+            buildingAmenities: safeParseJSON(project.buildingAmenities),
             units: unitsData
                 .filter(unit => unit.projectId === project.id)
                 .map(unit => ({
                     ...unit,
-                    features: safeParse(unit.features)
+                    features: safeParseJSON(unit.features)
                 }))
         }));
 
@@ -181,17 +194,10 @@ app.post('/api/projects', ensureDb, async (req, res) => {
             where: eq(schema.projectUnits.projectId, projectId)
         });
 
-        const safeParse = (val: any) => {
-            if (typeof val === 'string') {
-                try { return JSON.parse(val); } catch (e) { return []; }
-            }
-            return Array.isArray(val) ? val : [];
-        };
-
         res.json({
             ...newProject,
-            buildingAmenities: safeParse(newProject.buildingAmenities),
-            units: projectUnits.map(u => ({ ...u, features: safeParse(u.features) }))
+            buildingAmenities: safeParseJSON(newProject.buildingAmenities),
+            units: projectUnits.map(u => ({ ...u, features: safeParseJSON(u.features) }))
         });
     } catch (err) {
         console.error(err);
@@ -277,17 +283,10 @@ app.put('/api/projects/:id', ensureDb, async (req, res) => {
             where: eq(schema.projectUnits.projectId, id)
         });
 
-        const safeParse = (val: any) => {
-            if (typeof val === 'string') {
-                try { return JSON.parse(val); } catch (e) { return []; }
-            }
-            return Array.isArray(val) ? val : [];
-        };
-
         res.json({
             ...updatedProject,
-            buildingAmenities: safeParse(updatedProject.buildingAmenities),
-            units: projectUnits.map(u => ({ ...u, features: safeParse(u.features) }))
+            buildingAmenities: safeParseJSON(updatedProject.buildingAmenities),
+            units: projectUnits.map(u => ({ ...u, features: safeParseJSON(u.features) }))
         });
     } catch (err: any) {
         console.error("Error updating project:", err);
