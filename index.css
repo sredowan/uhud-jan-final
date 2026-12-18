@@ -91,9 +91,40 @@ body {
   background: #cfe3f0;
   transition: color 0.6s ease;
 }
-.walk-skies, .walk-skies img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.walk-skies img { object-fit: cover; object-position: 60% 100%; }
-.walk-skies img:not(:first-child) { opacity: 0; }
+/* The sky picture always fills the stage; everything in it is placed as a share of that picture. */
+.walk-skies { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.scene {
+  --w: max(100cqw, calc(150cqh * var(--zoom, 1)));
+  position: absolute;
+  bottom: 0;
+  left: calc((100cqw - var(--w)) * var(--pos, 0.6));
+  width: var(--w);
+  height: calc(var(--w) / 1.5);
+  isolation: isolate;
+}
+.scene > *, .sky, .sun-path, .moon-path { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky:not(:first-child), .stars { opacity: 0; }
+/* The rooftop outline hides the sun and moon while they are below it. */
+.lights { mix-blend-mode: screen; -webkit-mask: url(/images/sky/horizon.webp) 0 0 / 100% 100%; mask: url(/images/sky/horizon.webp) 0 0 / 100% 100%; }
+.sun-path, .moon-path { will-change: transform; }
+.sun-path { transform: translate3d(52%, 110%, 0); }
+.moon-path { transform: translate3d(46%, 110%, 0); }
+.sun, .moon { position: absolute; top: 0; left: var(--shift, 0%); }
+.sun i { position: absolute; width: calc(var(--w) * var(--size)); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; }
+.sun { animation: shine 7s ease-in-out infinite alternate; }
+.sun-dawn { --size: 0.62; background: radial-gradient(closest-side, #fff3dd 4.6%, #ffc08a 5.4%, rgb(255 140 92 / 0.5) 12%, rgb(255 126 96 / 0.22) 38%, transparent); }
+.sun-noon { --size: 0.6; opacity: 0; background: radial-gradient(closest-side, #fff 5%, rgb(255 255 250 / 0.85) 6.5%, rgb(255 252 235 / 0.42) 15%, rgb(255 255 255 / 0.15) 45%, transparent); }
+.sun-gold { --size: 0.86; opacity: 0; background: radial-gradient(closest-side, #fffbe2 4.2%, #ffe48a 5%, rgb(255 206 84 / 0.6) 11%, rgb(255 180 50 / 0.26) 40%, transparent); }
+.moon { width: calc(var(--w) * 0.088); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.moon::before { content: ''; position: absolute; inset: -130%; border-radius: 50%; background: radial-gradient(closest-side, rgb(150 185 255 / 0.5) 26%, rgb(110 150 240 / 0.16) 55%, transparent); animation: shine 9s ease-in-out infinite alternate; }
+.moon img { position: relative; width: 100%; height: 100%; }
+.stars span { position: absolute; inset: 0; background: url(/images/sky/stars.webp) 0 0 / 100% 100%; animation: twinkle 4.5s ease-in-out infinite alternate; }
+.stars span + span { transform: scaleX(-1); animation-delay: -4.5s; animation-duration: 6.5s; }
+.clouds { overflow: hidden; }
+.clouds span { position: absolute; top: 34%; left: 0; width: 200%; height: 46%; background: url(/images/sky/clouds.webp) 0 0 / 50% 100% repeat-x; animation: drift 150s linear infinite; }
+@keyframes shine { from { opacity: 0.82; } to { opacity: 1; } }
+@keyframes twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+@keyframes drift { to { transform: translate3d(-50%, 0, 0); } }
 .walk-slide {
   position: absolute;
   inset: 0 0 5rem;
@@ -183,8 +214,9 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
   .walk-building { height: 100%; max-height: none; min-height: 0; }
   .walk-ground { height: 3.05rem; }
   /* Enlarged from the ground up, so the sun and moon clear the building. */
-  .walk-skies img { inset: auto 0 0; height: 130%; object-position: 47% 100%; }
-  .walk-skies img:last-child { object-position: 37% 100%; }
+  .scene { --zoom: 1.3; --pos: 0.47; }
+  .sun { --shift: 3%; }
+  .moon { --shift: 8.5%; }
   .is-night .walk-building img { max-height: 80%; }
   .walk-nav { padding: 0 6rem 0 1rem; gap: 0.5rem; }
   .walk-bar { margin: 0; }
@@ -194,6 +226,7 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+  .sun, .moon::before, .stars span, .clouds span { animation: none !important; }
   .hero { height: auto; }
   .hero-copy, .hero-building, .drift img { transform: none; opacity: 1; }
 }
