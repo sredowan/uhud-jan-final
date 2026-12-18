@@ -43,7 +43,7 @@ body {
   height: calc(100svh - 4.75rem);
   min-height: 34rem;
   overflow: hidden;
-  background: linear-gradient(#bfdff2, #eaf4fa 62%);
+  background: #d9e4ee url(/images/sky/dawn.webp) 60% 100% / cover;
 }
 .hero-copy {
   position: relative;
@@ -86,22 +86,14 @@ body {
   position: sticky;
   top: 4.75rem;
   height: calc(100svh - 4.75rem);
-  min-height: 36rem;
+  min-height: 27rem;
   overflow: hidden;
-  transition: background-color 1.1s ease, color 0.6s ease;
+  background: #cfe3f0;
+  transition: color 0.6s ease;
 }
-.walk-sun {
-  position: absolute;
-  width: clamp(7rem, 13vw, 12rem);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  left: calc(38% + var(--p, 0) * 46%);
-  top: calc(10% + var(--p, 0) * var(--p, 0) * 52%);
-  background: #fffdf3;
-  opacity: 0.85;
-  transition: background-color 1.1s, opacity 1.1s;
-}
-.walk-sun.is-dusk { background: #f0b269; opacity: 0.75; }
+.walk-skies, .walk-skies img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.walk-skies img { object-fit: cover; object-position: 60% 100%; }
+.walk-skies img:not(:first-child) { opacity: 0; }
 .walk-slide {
   position: absolute;
   inset: 0 0 5rem;
@@ -118,9 +110,30 @@ body {
 .walk-text { align-self: center; opacity: 0; transform: translateY(2rem); transition: opacity 0.35s, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
 .is-past .walk-text { transform: translateY(-2rem); }
 .is-active .walk-text { opacity: 1; transform: none; transition-delay: 0.22s; }
-.walk-building { height: min(78vh, 46rem); max-height: calc(100svh - 12rem); display: flex; justify-content: center; align-items: flex-end; overflow: hidden; }
-.walk-building img { max-height: 100%; width: auto; max-width: 100%; transform: translateY(103%); transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1); }
-.is-active .walk-building img { transform: none; transition-delay: 0.12s; }
+.walk-building { height: min(78vh, 46rem); max-height: calc(100svh - 12rem); display: flex; justify-content: center; align-items: flex-end; }
+.walk-building img { max-height: 100%; width: auto; max-width: 100%; transform: translateY(103%); transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1), filter 0.9s; }
+.is-active .walk-building img { transform: none; transition-delay: 0.12s, 0s; }
+/* On a coloured sky the small status label needs the strongest text colour. */
+.is-noon .walk-text > span, .is-afternoon .walk-text > span { color: #14231c; }
+/* A soft haze behind the building separates its outline from the sky. */
+.walk-building { position: relative; }
+.walk-building::before {
+  content: '';
+  position: absolute;
+  inset: 4% -12% -10%;
+  background: radial-gradient(closest-side, var(--haze, rgb(255 255 255 / 0.6)), transparent);
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+.is-active .walk-building::before { opacity: 1; }
+.is-noon { --haze: rgb(235 246 255 / 0.55); }
+.is-afternoon { --haze: rgb(255 246 222 / 0.75); }
+.is-night { --haze: rgb(126 160 224 / 0.42); }
+.walk-building img { position: relative; }
+/* The building takes on the light of the sky behind it. */
+.is-dawn .walk-building img { filter: brightness(0.96) sepia(0.14) saturate(1.05); }
+.is-afternoon .walk-building img { filter: brightness(1.03) sepia(0.14) saturate(1.1); }
+.is-night .walk-building img { filter: brightness(0.82) saturate(0.82) contrast(1.06); }
 .walk-ground { position: absolute; inset: auto 0 0; height: 5.05rem; background: #0a3d26; color: #fff; }
 .walk-nav { max-width: 80rem; margin: auto; padding: 0 2rem; height: 100%; display: flex; gap: 1.25rem; align-items: center; }
 @media (min-width: 768px) { .walk-nav { padding-right: max(2rem, calc(14rem - (100vw - 80rem) / 2)); } }
@@ -163,13 +176,16 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
 @media (max-width: 767px) {
   .hero-copy .btn { padding: 0.6rem 1.15rem 0.5rem; }
   .hero-street { height: calc(100% - 27.5rem); max-height: 24rem; gap: 0; }
-  .walk-sun { top: calc(46% + var(--p, 0) * 22%); }
   .hero-building { margin: 0 -0.35rem; }
   .walk-slide { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 1.5rem 1rem 0; inset: 0 0 3rem; }
   .walk-text { align-self: start; }
   .walk-text .btn { margin-top: 1rem; }
   .walk-building { height: 100%; max-height: none; min-height: 0; }
   .walk-ground { height: 3.05rem; }
+  /* Enlarged from the ground up, so the sun and moon clear the building. */
+  .walk-skies img { inset: auto 0 0; height: 130%; object-position: 47% 100%; }
+  .walk-skies img:last-child { object-position: 37% 100%; }
+  .is-night .walk-building img { max-height: 80%; }
   .walk-nav { padding: 0 6rem 0 1rem; gap: 0.5rem; }
   .walk-bar { margin: 0; }
   .tour-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 1.75rem; padding: 1.5rem 1rem; align-items: start; }
@@ -207,4 +223,14 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
   .opening { height: auto; }
   .opening-stage { position: relative; top: 0; clip-path: none; }
   .opening-text { opacity: 1; }
+}
+
+/* Short laptop windows: keep the project names and the whole building in view. */
+@media (min-width: 768px) and (max-height: 740px) {
+  .walk-text .display { font-size: clamp(2.3rem, 10vh, 4rem); }
+  .walk-text p { margin-top: 0.4rem; font-size: 1.05rem; }
+  .walk-text .btn { margin-top: 1.1rem; }
+  .walk-slide { inset: 0 0 4rem; }
+  .walk-ground { height: 4.05rem; }
+  .walk-building { max-height: calc(100svh - 10rem); }
 }
