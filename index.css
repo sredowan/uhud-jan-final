@@ -35,48 +35,34 @@ body {
 .btn-light { background: #fff; color: #0a3d26; }
 .btn-light:hover { background: #dcebf5; }
 
-/* Hero: the four buildings rise out of the ground once, then part at different speeds as you scroll. */
-.hero { height: 150vh; color: #0a3d26; }
-.hero-stage {
-  position: sticky;
-  top: 4.75rem;
-  height: calc(100svh - 4.75rem);
-  min-height: 34rem;
-  overflow: hidden;
-  background: #d9e4ee url(/images/sky/dawn.webp) 60% 100% / cover;
-}
+/* Hero: the four buildings at night. Street and river trade places around them; scrolling brings the dawn. */
+.hero { height: 165vh; color: #fff; background: #000a34; }
+.hero-stage { position: sticky; top: 4.75rem; height: calc(100svh - 4.75rem); min-height: 27rem; overflow: hidden; container-type: size; }
 .hero-copy {
   position: relative;
   z-index: 2;
-  padding: clamp(1.5rem, 4.5vh, 4rem) 1rem 0;
+  padding: clamp(1.1rem, 5cqh, 3.5rem) 1rem 0;
   text-align: center;
   transform: translateY(calc(var(--p, 0) * -9rem));
-  opacity: calc(1 - var(--p, 0) * 1.7);
+  opacity: calc(1 - var(--p, 0) * 2.2);
 }
-.hero-street {
-  position: absolute;
-  inset: auto 0 2.5rem;
-  height: min(44%, calc(100% - 29rem));
-  min-height: 13rem;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: clamp(0.5rem, 3.5vw, 4.5rem);
-}
-.hero-building { height: 100%; transform: translateY(calc(var(--p, 0) * var(--drift, 0rem))) scale(calc(1 + var(--p, 0) * 0.55)); transform-origin: bottom; }
-.hero-building:nth-child(1) { height: 84%; }
-.hero-building:nth-child(2) { height: 97%; }
-.hero-building:nth-child(3) { height: 91%; }
-.hero-building:nth-child(4) { height: 80%; }
-.hero-building img {
-  height: 100%;
-  width: auto;
-  max-width: none;
-  animation: rise 1.3s cubic-bezier(0.16, 1, 0.3, 1) calc(0.15s + var(--i) * 0.13s) both;
-}
-.hero-ground { position: absolute; inset: auto 0 0; height: 2.6rem; background: #0a3d26; z-index: 1; }
-@keyframes rise { from { transform: translateY(105%); } }
-.hero-photo { color: #fff; }
+.hero-copy h1 { font-size: clamp(2.1rem, min(5.2vw, 9.4cqh), 4.9rem); line-height: 1.12; }
+/* The picture is as large as it can be while its rooftops stay below the buttons. */
+.hero-night { --h: max(16rem, min(56.25cqw, (100cqh - var(--copy, calc(10.4rem + 28.2cqh))) / 0.5)); position: absolute; inset: 0; }
+.hero-scene, .hero-sides { position: absolute; bottom: 0; height: var(--h); transform: scale(calc(1 + var(--p, 0) * 0.12)); transform-origin: 50% 100%; }
+.hero-scene { left: 50%; width: calc(var(--h) * 16 / 9); margin-left: calc(var(--h) * -8 / 9); mask: linear-gradient(90deg, transparent, #000 4%, #000 95%, transparent), linear-gradient(transparent, #000 30%); mask-composite: intersect; }
+.hero-scene > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-sides { left: 0; right: 0; mask: linear-gradient(transparent, #000 30%); }
+.hero-sides i { position: absolute; inset: 0; background: url(/images/hero/ribbon-edge.webp) 0 0 / 100% 100%; }
+.hero-sides .hero-river { background-image: url(/images/hero/lanterns-edge.webp); }
+.hero-river { animation: river 22s ease-in-out infinite; }
+@keyframes river { 0%, 38% { opacity: 0; } 50%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes stroll { 0%, 8% { translate: 0; } 92%, 100% { translate: calc(100cqw - var(--h) * 16 / 9); } }
+/* A pulse of light runs along the rickshaw's trail. */
+.hero-scene path { fill: none; stroke: #ffe9b8; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 9 111; animation: pulse 5.5s linear infinite; }
+.hero-scene path:first-child { stroke: #ffb347; stroke-width: 12; opacity: 0.45; filter: blur(5px); }
+@keyframes pulse { from { stroke-dashoffset: 9; } to { stroke-dashoffset: -111; } }
+.hero-dawn { position: absolute; inset: 0; background: url(/images/sky/dawn.webp) 60% 100% / cover; opacity: clamp(0, calc((var(--p, 0) - 0.5) * 2.4), 1); }
 .hero-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.55); }
 .hero-photo .hero-copy { padding-top: 22vh; }
 
@@ -206,8 +192,9 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
 
 @media (max-width: 767px) {
   .hero-copy .btn { padding: 0.6rem 1.15rem 0.5rem; }
-  .hero-street { height: calc(100% - 27.5rem); max-height: 24rem; gap: 0; }
-  .hero-building { margin: 0 -0.35rem; }
+  /* Phones see two buildings at a time, and the view follows the light trail along the street and back. */
+  .hero-night { --h: max(15rem, min(70cqh, (100cqh - 24.5rem) / 0.5)); }
+  .hero-scene { left: 0; margin: 0; transform-origin: 25% 100%; animation: stroll 34s ease-in-out infinite alternate; }
   .walk-slide { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 1.5rem 1rem 0; inset: 0 0 3rem; }
   .walk-text { align-self: start; }
   .walk-text .btn { margin-top: 1rem; }
@@ -228,7 +215,9 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .sun, .moon::before, .stars span, .clouds span { animation: none !important; }
   .hero { height: auto; }
-  .hero-copy, .hero-building, .drift img { transform: none; opacity: 1; }
+  .hero-copy, .drift img { transform: none; opacity: 1; }
+  .hero-scene, .hero-river, .hero-scene path { animation: none !important; }
+  .hero-river, .hero-scene svg, .hero-dawn { opacity: 0; }
 }
 
 .closing { position: relative; color: #fff; background: #17364d; }
@@ -237,7 +226,7 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
 /* Short phones: one clear action, so the buildings keep their space. */
 @media (max-width: 767px) and (max-height: 740px) {
   .hero-copy .btn-outline { display: none; }
-  .hero-street { min-height: 10.5rem; height: calc(100% - 25rem); }
+  .hero-night { --h: max(15rem, (100cqh - 22.5rem) / 0.5); }
 }
 
 /* A framed window that opens to full width. */

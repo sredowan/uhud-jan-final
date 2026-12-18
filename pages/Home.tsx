@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useProjects } from '../context/ProjectContext';
-import StreetHero from '../components/StreetHero';
+import NightHero from '../components/NightHero';
 import ProjectWalk from '../components/ProjectWalk';
 import PlanTour from '../components/PlanTour';
 import ScrollPhoto from '../components/ScrollPhoto';
@@ -54,10 +54,9 @@ const Home: React.FC = () => {
 
   return (
     <div>
-      <StreetHero
+      <NightHero
         title={homePage?.heroTitle || 'Apartments in Dhaka,\nbuilt as an amanah'}
         subtitle={homePage?.heroSubtitle || content.aboutUsShort || 'An amanah is something entrusted to your care. That is how we treat every family home we build in Mohammadpur, Hazaribagh and Dhanmondi.'}
-        projects={projects}
         image={homePage?.heroImage}
       />
 
