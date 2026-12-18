@@ -1,226 +1,232 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, Navigate } from 'react-router-dom';
+import { ArrowLeft, ArrowUpDown, Car, Check, MapPin, Maximize2, Phone, PhoneCall, ShieldCheck, X, Zap } from 'lucide-react';
 import { useProjects } from '../context/ProjectContext';
-import { MapPin, Phone, Mail, ArrowLeft, Bed, Bath, LayoutGrid, Zap, PhoneCall, ArrowUpCircle } from 'lucide-react';
+import ProjectCard from '../components/ProjectCard';
+import { usePageMeta } from '../lib/meta';
+import StatusTag from '../components/StatusTag';
+import WhatsAppIcon from '../components/WhatsAppIcon';
+import { bedroomRange, formatSize, mapsLink, parseDescription, sizeRange, sortUnits, telLink, whatsappLink } from '../lib/site';
+
+const amenityIcon = (name: string) => {
+  const n = name.toLowerCase();
+  if (/lift|elevator/.test(n)) return ArrowUpDown;
+  if (/generator|power/.test(n)) return Zap;
+  if (/car|parking/.test(n)) return Car;
+  if (/pbx|intercom|communication/.test(n)) return PhoneCall;
+  if (/security|cctv|guard/.test(n)) return ShieldCheck;
+  return Check;
+};
 
 const ProjectDetails: React.FC = () => {
-   const { id } = useParams<{ id: string }>();
-   const { getProject, settings, loading } = useProjects();
-   const [activeTab, setActiveTab] = useState(0);
+  const { id } = useParams<{ id: string }>();
+  const { getProject, projects, settings, loading, error } = useProjects();
+  const [activeUnit, setActiveUnit] = useState(0);
+  const viewer = useRef<HTMLDialogElement>(null);
 
-   if (loading) {
+  useEffect(() => setActiveUnit(0), [id]);
+
+  const project = getProject(id || '');
+  const metaFacts = project ? [sizeRange(project), bedroomRange(project)].filter(Boolean).join(', ') : '';
+  usePageMeta(
+    project ? `${project.title}, ${project.location} | Uhud Builders` : 'Apartments in Dhaka | Uhud Builders',
+    project ? `${project.title} by Uhud Builders, ${project.location}. ${metaFacts ? `${metaFacts}. ` : ''}See floor plans and facilities, and book a site visit.` : 'Apartment projects by Uhud Builders in Dhaka.',
+    { image: project?.imageUrl }
+  );
+  if (!project) {
+    if (loading || error) {
       return (
-         <div className="min-h-screen flex items-center justify-center bg-gray-50">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-600"></div>
-         </div>
+        <p role="status" className="mx-auto min-h-[70vh] max-w-7xl px-4 py-20 text-lg text-muted sm:px-6 lg:px-8">
+          {loading ? 'Loading project' : 'This project could not be loaded. Check your connection and refresh the page.'}
+        </p>
       );
-   }
+    }
+    return <Navigate to="/projects" replace />;
+  }
 
-   const project = getProject(id || '');
+  const units = sortUnits(project.units);
+  const unit = units[activeUnit] || units[0];
+  const description = parseDescription(project.description);
+  const comingSoon = /^coming soon\.?$/i.test((project.description || '').trim());
+  const others = projects.filter(p => p.id !== project.id).slice(0, 3);
+  const whatsapp = whatsappLink(settings, `Assalamu alaikum, I would like to know more about ${project.title}${unit ? ` (${unit.name})` : ''}.`);
+  const visitLink = `/contact?project=${encodeURIComponent(project.title)}`;
+  const price = project.price && !/contact/i.test(project.price) ? project.price : 'On request';
 
-   if (!project) {
-      return <Navigate to="/projects" replace />;
-   }
+  const facts = [
+    { label: 'Sizes', value: sizeRange(project) },
+    { label: 'Bedrooms', value: bedroomRange(project).replace(' bedrooms', '') },
+    { label: 'Unit types', value: units.length ? String(units.length) : '' },
+    { label: 'Price', value: price },
+  ].filter(f => f.value);
 
-   return (
-      <div className="bg-white min-h-screen pb-20 animate-fade-in">
-         {/* Hero / Image Section */}
-         <div className="relative h-[60vh] bg-gray-200">
-            <img
-               src={project.imageUrl}
-               alt={project.title}
-               className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+  return (
+    <div>
+      <section className="bg-sky">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 pt-8 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:px-8">
+          <div className="flex flex-col lg:pb-14">
+            <Link to="/projects" className="inline-flex items-center gap-2 self-start font-medium text-bottle underline-offset-4 hover:underline">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All projects
+            </Link>
 
-            <div className="absolute top-6 left-4 sm:left-8">
-               <Link to="/projects" className="inline-flex items-center gap-2 text-white/80 hover:text-white bg-black/30 hover:bg-black/50 px-4 py-2 rounded-full backdrop-blur-sm transition-colors">
-                  <ArrowLeft className="w-4 h-4" /> Back to Projects
-               </Link>
+            <div className="mt-10 lg:mt-auto">
+              <StatusTag status={project.status} />
+              <h1 className="display mt-2 text-[clamp(2.75rem,5.5vw,4.75rem)] text-bottle">{project.title}</h1>
+              <a href={mapsLink(`${project.location}, Dhaka`)} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-start gap-2 text-lg text-ink underline decoration-ink/30 underline-offset-4 hover:decoration-ink">
+                <MapPin className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                {project.location}
+              </a>
+
+              <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5 border-t border-bottle/25 pt-6">
+                {facts.map(f => (
+                  <div key={f.label}>
+                    <dt className="text-base text-muted">{f.label}</dt>
+                    <dd className="text-xl font-semibold text-ink">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link to={visitLink} className="rounded-full bg-primary px-7 py-3 font-semibold text-white transition-colors hover:bg-bottle">Book a site visit</Link>
+                {whatsapp && (
+                  <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border-2 border-bottle px-6 py-2.5 font-semibold text-bottle transition-colors hover:bg-bottle hover:text-white">
+                    <WhatsAppIcon className="h-5 w-5" /> Ask on WhatsApp
+                  </a>
+                )}
+              </div>
             </div>
+          </div>
 
-            <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-12 text-white">
-               <div className="container mx-auto">
-                  <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                     <div>
-                        <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold mb-3 ${project.status === 'Completed' ? 'bg-blue-500' : project.status === 'Ongoing' ? 'bg-green-500' : 'bg-yellow-500'}`}>
-                           {project.status}
-                        </span>
-                        <h1 className="text-4xl md:text-6xl font-bold mb-2">{project.title}</h1>
-                        <div className="flex items-center gap-2 text-lg text-gray-200">
-                           <MapPin className="w-5 h-5 text-primary" /> {project.location}
-                        </div>
-                     </div>
-                     <div className="md:text-right">
-                        <p className="text-sm text-gray-300 uppercase tracking-wider mb-1">Price Range</p>
-                        <p className="text-2xl md:text-3xl font-bold text-primary">{project.price || 'Contact for Pricing'}</p>
-                     </div>
-                  </div>
-               </div>
+          <img src={project.imageUrl} alt={`${project.title} building design`} className="aspect-[4/5] max-h-[44rem] w-full object-cover" />
+        </div>
+      </section>
+
+      {unit && (
+        <section aria-labelledby="units-heading" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <h2 id="units-heading" className="display text-4xl text-bottle sm:text-5xl">Units and floor plans</h2>
+
+          {units.length > 1 && (
+            <div role="group" aria-label="Choose a unit" className="mt-8 flex flex-wrap gap-2">
+              {units.map((u, i) => (
+                <button
+                  key={u.name + i}
+                  onClick={() => setActiveUnit(i)}
+                  aria-pressed={u === unit}
+                  className={`border-2 px-5 py-2.5 text-left transition-colors ${u === unit ? 'border-bottle bg-bottle text-white' : 'border-ink/20 hover:border-bottle'}`}
+                >
+                  <span className="block text-lg font-semibold leading-tight">{u.name}</span>
+                  <span className={u === unit ? 'text-white/80' : 'text-muted'}>{formatSize(u.size)}</span>
+                </button>
+              ))}
             </div>
-         </div>
+          )}
 
-         <div className="container mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="mt-8 grid items-start gap-10 lg:grid-cols-[1.9fr_1fr] lg:gap-14">
+            {unit.floorPlanImage ? (
+              <button onClick={() => viewer.current?.showModal()} className="group block w-full cursor-zoom-in border border-ink/15 bg-white">
+                <img src={unit.floorPlanImage} alt={`Floor plan of ${unit.name}`} className="w-full" />
+                <span className="flex items-center justify-center gap-2 border-t border-ink/15 bg-white px-3 py-2.5 font-medium text-bottle group-hover:underline">
+                  <Maximize2 className="h-4 w-4" aria-hidden="true" /> View larger
+                </span>
+              </button>
+            ) : (
+              <div className="flex min-h-[18rem] flex-col items-start justify-center bg-sky-light p-8 sm:p-12">
+                <p className="text-2xl font-semibold text-ink">The {unit.name} plan is not online yet</p>
+                <p className="mt-2 max-w-md text-lg text-muted">Message us and we will send it to you.</p>
+                {whatsapp && (
+                  <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-white transition-colors hover:bg-bottle">
+                    <WhatsAppIcon className="h-5 w-5" /> Request the plan
+                  </a>
+                )}
+              </div>
+            )}
 
-               {/* Main Content */}
-               <div className="lg:col-span-2 space-y-8">
-
-                  {/* Unit Configurations (Tabs) */}
-                  {project.units && project.units.length > 0 && (
-                     <div className="bg-white p-8 rounded-xl shadow-lg border border-gray-100">
-                        <h2 className="text-2xl font-bold text-gray-900 mb-6">Unit Configurations</h2>
-
-                        {/* Tabs */}
-                        <div className="flex flex-wrap gap-2 mb-8 border-b">
-                           {project.units.map((unit, idx) => (
-                              <button
-                                 key={idx}
-                                 onClick={() => setActiveTab(idx)}
-                                 className={`px-6 py-3 font-semibold text-lg rounded-t-lg transition-colors relative ${activeTab === idx
-                                    ? 'text-primary border-b-2 border-primary bg-green-50/50'
-                                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                                    }`}
-                              >
-                                 {unit.name}
-                                 {activeTab === idx && <span className="absolute bottom-[-2px] left-0 w-full h-[2px] bg-primary"></span>}
-                              </button>
-                           ))}
-                        </div>
-
-                        {/* Tab Content */}
-                        <div className="animate-fade-in">
-                           <div className="flex flex-col gap-6">
-                              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                 <div className="p-4 bg-gray-50 rounded-lg text-center">
-                                    <p className="text-xs text-gray-500 uppercase font-bold mb-1">Size</p>
-                                    <p className="text-lg font-bold text-gray-900">{project.units[activeTab].size}</p>
-                                 </div>
-                                 <div className="p-4 bg-gray-50 rounded-lg text-center">
-                                    <Bed className="w-6 h-6 mx-auto mb-2 text-primary" />
-                                    <p className="font-bold text-gray-900">{project.units[activeTab].bedrooms} Beds</p>
-                                 </div>
-                                 <div className="p-4 bg-gray-50 rounded-lg text-center">
-                                    <Bath className="w-6 h-6 mx-auto mb-2 text-primary" />
-                                    <p className="font-bold text-gray-900">{project.units[activeTab].bathrooms} Baths</p>
-                                 </div>
-                                 <div className="p-4 bg-gray-50 rounded-lg text-center">
-                                    <LayoutGrid className="w-6 h-6 mx-auto mb-2 text-primary" />
-                                    <p className="font-bold text-gray-900">{project.units[activeTab].balconies} Balconies</p>
-                                 </div>
-                              </div>
-
-                              {/* Features List */}
-                              {project.units[activeTab].features.length > 0 && (
-                                 <div className="mt-4">
-                                    <h4 className="font-semibold text-gray-900 mb-3">Unit Features:</h4>
-                                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                       {project.units[activeTab].features.map((feat, i) => (
-                                          <li key={i} className="flex items-center gap-2 text-gray-700">
-                                             <div className="w-2 h-2 rounded-full bg-primary" />
-                                             {feat}
-                                          </li>
-                                       ))}
-                                    </ul>
-                                 </div>
-                              )}
-
-                              {/* Floor Plan Image */}
-                              {project.units[activeTab].floorPlanImage && (
-                                 <div className="mt-6 border rounded-xl overflow-hidden bg-gray-50">
-                                    <img
-                                       src={project.units[activeTab].floorPlanImage}
-                                       alt={`${project.units[activeTab].name} Plan`}
-                                       className="w-full h-auto"
-                                    />
-                                 </div>
-                              )}
-
-                              {!project.units[activeTab].floorPlanImage && (
-                                 <div className="mt-6 p-8 border-2 border-dashed border-gray-200 rounded-xl text-center text-gray-400">
-                                    <LayoutGrid className="w-12 h-12 mx-auto mb-2 opacity-20" />
-                                    <p>Floor plan view available on request</p>
-                                 </div>
-                              )}
-
-                           </div>
-                        </div>
-                     </div>
-                  )}
-
-                  {/* Building Amenities */}
-                  <div className="bg-white p-8 rounded-xl shadow-lg border border-gray-100">
-                     <h2 className="text-2xl font-bold text-gray-900 mb-6">Building Amenities</h2>
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {project.buildingAmenities.map((amenity, idx) => {
-                           let icon = <ArrowUpCircle className="w-8 h-8 text-primary" />;
-                           if (amenity.toLowerCase().includes('power') || amenity.toLowerCase().includes('generator')) icon = <Zap className="w-8 h-8 text-primary" />;
-                           if (amenity.toLowerCase().includes('communication') || amenity.toLowerCase().includes('pbx')) icon = <PhoneCall className="w-8 h-8 text-primary" />;
-                           if (amenity.toLowerCase().includes('lift') || amenity.toLowerCase().includes('elevator')) icon = <ArrowUpCircle className="w-8 h-8 text-primary" />;
-
-                           return (
-                              <div key={idx} className="flex flex-col items-center text-center p-4 bg-gray-50 rounded-xl hover:bg-green-50 transition-colors">
-                                 <div className="mb-3 p-3 bg-white rounded-full shadow-sm">
-                                    {icon}
-                                 </div>
-                                 <span className="font-medium text-gray-800">{amenity}</span>
-                              </div>
-                           )
-                        })}
-                     </div>
+            <div>
+              <h3 className="text-2xl font-semibold text-ink">{unit.name}</h3>
+              <dl className="mt-3 divide-y divide-ink/15 border-y border-ink/15 text-lg">
+                {[['Size', formatSize(unit.size)], ['Bedrooms', unit.bedrooms], ['Bathrooms', unit.bathrooms], ['Balconies', unit.balconies]].map(([label, value]) => (
+                  <div key={label} className="flex justify-between py-3">
+                    <dt className="text-muted">{label}</dt>
+                    <dd className="font-semibold text-ink">{value}</dd>
                   </div>
-
-                  {/* Description */}
-                  <div className="bg-white p-8 rounded-xl shadow-lg border border-gray-100">
-                     <h2 className="text-2xl font-bold text-gray-900 mb-4">About the Project</h2>
-                     <p className="text-gray-600 leading-relaxed whitespace-pre-wrap text-lg">
-                        {project.description}
-                     </p>
-                  </div>
-
-               </div>
-
-               {/* Sidebar / Contact */}
-               <div className="lg:col-span-1">
-                  <div className="bg-white p-6 rounded-xl shadow-lg border border-gray-100 sticky top-24">
-                     <h3 className="text-xl font-bold text-gray-900 mb-6">Interested in this property?</h3>
-
-                     <div className="space-y-4 mb-8">
-                        <a href={`tel:${settings.contact.phone}`} className="flex items-center gap-4 p-4 rounded-lg border hover:border-primary hover:bg-green-50 transition-colors group">
-                           <div className="bg-green-100 p-3 rounded-full text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-                              <Phone className="w-5 h-5" />
-                           </div>
-                           <div>
-                              <p className="text-xs text-gray-500 uppercase font-semibold">Call Us</p>
-                              <p className="font-bold text-gray-900">{settings.contact.phone}</p>
-                           </div>
-                        </a>
-
-                        <a href={`mailto:${settings.contact.email}`} className="flex items-center gap-4 p-4 rounded-lg border hover:border-primary hover:bg-green-50 transition-colors group">
-                           <div className="bg-green-100 p-3 rounded-full text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-                              <Mail className="w-5 h-5" />
-                           </div>
-                           <div>
-                              <p className="text-xs text-gray-500 uppercase font-semibold">Email Us</p>
-                              <p className="font-bold text-gray-900 truncate max-w-[180px]">{settings.contact.email}</p>
-                           </div>
-                        </a>
-                     </div>
-
-                     <Link to="/contact" className="block w-full bg-primary hover:bg-green-700 text-white text-center font-bold py-4 rounded-lg shadow-md hover:shadow-lg transition-all transform hover:-translate-y-1">
-                        Schedule a Viewing
-                     </Link>
-
-                     <div className="mt-6 pt-6 border-t text-center">
-                        <p className="text-xs text-gray-400">Uhud Builders Ltd.</p>
-                     </div>
-                  </div>
-               </div>
-
+                ))}
+              </dl>
+              {unit.features?.length > 0 && (
+                <ul className="mt-5 space-y-2">
+                  {unit.features.map(f => <li key={f} className="flex gap-2"><Check className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />{f}</li>)}
+                </ul>
+              )}
+              <p className="mt-5 text-muted">Want a different layout? Ask us early and we can look at changes to the interior.</p>
             </div>
-         </div>
-      </div>
-   );
+          </div>
+
+          <dialog data-lenis-prevent ref={viewer} className="plan-viewer" aria-label={`Floor plan of ${unit.name}`} onClick={e => e.target === viewer.current && viewer.current?.close()}>
+            <button onClick={() => viewer.current?.close()} className="fixed right-4 top-4 z-10 inline-flex items-center gap-2 rounded-full bg-bottle px-5 py-2.5 font-semibold text-white">
+              <X className="h-5 w-5" aria-hidden="true" /> Close
+            </button>
+            {unit.floorPlanImage && <img src={unit.floorPlanImage} alt={`Floor plan of ${unit.name}`} className="mx-auto h-full min-w-[56rem] max-w-none object-contain lg:min-w-0 lg:w-full" />}
+          </dialog>
+        </section>
+      )}
+
+      <section className="bg-sky-light">
+        <div className="mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1.9fr_1fr] lg:gap-14 lg:px-8">
+          <div>
+            <h2 className="display text-4xl text-bottle sm:text-5xl">About {project.title}</h2>
+            {comingSoon ? (
+              <p className="mt-6 max-w-2xl text-lg text-muted">We are still finalising the details of this project. Leave your number and we will call you when unit sizes and prices are ready.</p>
+            ) : description.map((s, i) => (
+              <div key={i} className="mt-8 max-w-3xl first-of-type:mt-6">
+                {s.heading && <h3 className="text-2xl font-semibold text-ink">{s.heading}</h3>}
+                {s.paragraphs.map((p, j) => <p key={j} className="mt-3 text-lg text-muted">{p}</p>)}
+                {s.items.length > 0 && (
+                  <dl className="mt-4 divide-y divide-bottle/15 border-y border-bottle/15 text-lg">
+                    {s.items.map((item, j) => (
+                      <div key={j} className="grid gap-x-6 py-3 sm:grid-cols-[11rem_1fr]">
+                        {item.label && <dt className="font-semibold text-ink">{item.label}</dt>}
+                        <dd className={`text-muted ${item.label ? '' : 'sm:col-span-2'}`}>{item.text}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <aside className="space-y-10">
+            {project.buildingAmenities.length > 0 && (
+              <div>
+                <h2 className="text-2xl font-semibold text-ink">In the building</h2>
+                <ul className="mt-4 space-y-3 text-lg">
+                  {project.buildingAmenities.map(a => {
+                    const Icon = amenityIcon(a);
+                    return <li key={a} className="flex items-start gap-3"><Icon className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />{a}</li>;
+                  })}
+                </ul>
+              </div>
+            )}
+            <div className="on-dark bg-bottle p-7 text-white lg:sticky lg:top-28">
+              <h2 className="text-2xl font-semibold leading-tight">Ask about {project.title}</h2>
+              <p className="mt-2 text-white/80">Prices, available floors, or a time to visit.</p>
+              <a href={telLink(settings.contact.phone)} className="mt-5 flex items-center gap-3 text-2xl font-semibold underline-offset-4 hover:underline">
+                <Phone className="h-5 w-5" aria-hidden="true" /> {settings.contact.phone}
+              </a>
+              <Link to={visitLink} className="mt-6 block rounded-full bg-white px-6 py-3 text-center font-semibold text-bottle transition-colors hover:bg-sky">Book a site visit</Link>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      {others.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <h2 className="display text-4xl text-bottle sm:text-5xl">Other projects</h2>
+          <div className="mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+            {others.map(p => <ProjectCard key={p.id} project={p} />)}
+          </div>
+        </section>
+      )}
+    </div>
+  );
 };
 
 export default ProjectDetails;

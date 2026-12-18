@@ -32,3 +32,10 @@ dist
 
 
 temp_cleanup_repo/
+
+# Secrets and database printouts
+.env.*
+!.env.example
+users_dump.txt
+project_debug.txt
+project_inspect_out.txt

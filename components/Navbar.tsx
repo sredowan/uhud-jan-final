@@ -1,71 +1,77 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { Phone, Menu, X } from 'lucide-react';
 import { useProjects } from '../context/ProjectContext';
+import { telLink } from '../lib/site';
+
+const LINKS = [
+  { to: '/', label: 'Home' },
+  { to: '/projects', label: 'Projects' },
+  { to: '/gallery', label: 'Gallery' },
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
+];
 
 const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const location = useLocation();
   const { settings } = useProjects();
 
-  const toggleMenu = () => setIsOpen(!isOpen);
-
-  const isActive = (path: string) => location.pathname === path ? 'text-primary font-bold' : 'text-gray-600 hover:text-primary';
-
   return (
-    <header className="bg-white shadow-sm sticky top-0 z-50">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-20">
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-2">
-            <img
-              src={settings.headerLogo || "https://file-service.chat/api/file/get/79e32f01-7132-411a-827c-658133543976"}
-              alt="Uhud Builders Ltd"
-              className="h-12 w-auto object-contain"
-            />
-          </Link>
+    <header className="sticky top-0 z-50 border-b border-ink/10 bg-white">
+      <div className="mx-auto flex h-[4.75rem] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link to="/" onClick={() => setIsOpen(false)}>
+          <img src={settings.headerLogo || '/logo.png'} alt="Uhud Builders Ltd, home" className="h-11 w-auto object-contain" />
+        </Link>
 
-          {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-8">
-            <Link to="/" className={`${isActive('/')} transition-colors`}>Home</Link>
-            <Link to="/projects" className={`${isActive('/projects')} transition-colors`}>Projects</Link>
-            <Link to="/gallery" className={`${isActive('/gallery')} transition-colors`}>Gallery</Link>
-            <Link to="/about" className={`${isActive('/about')} transition-colors`}>About</Link>
-            <Link to="/contact" className={`${isActive('/contact')} transition-colors`}>Contact</Link>
-          </nav>
+        <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
+          {LINKS.map(l => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              end={l.to === '/'}
+              className={({ isActive }) =>
+                `border-b-2 py-1 font-medium transition-colors ${isActive ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`
+              }
+            >
+              {l.label}
+            </NavLink>
+          ))}
+        </nav>
 
-          {/* CTA */}
-          <div className="hidden lg:flex items-center gap-4">
-            <a href={`tel:${settings.contact.phone}`} className="flex items-center gap-2 bg-primary hover:bg-green-700 text-white px-5 py-2.5 rounded-full font-medium transition-all shadow-md hover:shadow-lg">
-              <Phone className="w-4 h-4" />
-              <span>Call Now</span>
-            </a>
-          </div>
+        <a href={telLink(settings.contact.phone)} className="hidden items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-white transition-colors hover:bg-bottle lg:flex">
+          <Phone className="h-4 w-4" aria-hidden="true" />
+          {settings.contact.phone}
+        </a>
 
-          {/* Mobile Menu Button */}
-          <button onClick={toggleMenu} className="lg:hidden text-gray-600 focus:outline-none">
-            {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
-        </div>
+        <button
+          onClick={() => setIsOpen(o => !o)}
+          aria-expanded={isOpen}
+          aria-controls="mobile-menu"
+          aria-label={isOpen ? 'Close menu' : 'Open menu'}
+          className="-mr-2 p-2 text-ink lg:hidden"
+        >
+          {isOpen ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}
+        </button>
       </div>
 
-      {/* Mobile Nav */}
       {isOpen && (
-        <div className="lg:hidden bg-white border-t">
-          <div className="px-4 pt-2 pb-6 space-y-2">
-            <Link to="/" onClick={toggleMenu} className="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-primary">Home</Link>
-            <Link to="/projects" onClick={toggleMenu} className="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-primary">Projects</Link>
-            <Link to="/gallery" onClick={toggleMenu} className="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-primary">Gallery</Link>
-            <Link to="/about" onClick={toggleMenu} className="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-primary">About</Link>
-            <Link to="/contact" onClick={toggleMenu} className="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-primary">Contact</Link>
-            <div className="pt-4">
-              <a href={`tel:${settings.contact.phone}`} className="flex justify-center items-center gap-2 w-full bg-primary text-white px-4 py-3 rounded-lg font-bold">
-                <Phone className="w-5 h-5" />
-                Call Now
-              </a>
-            </div>
-          </div>
-        </div>
+        <nav id="mobile-menu" aria-label="Main" className="border-t border-ink/10 bg-white px-4 pb-6 pt-2 lg:hidden">
+          {LINKS.map(l => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              end={l.to === '/'}
+              onClick={() => setIsOpen(false)}
+              className={({ isActive }) => `block py-3 text-xl font-medium ${isActive ? 'text-primary' : 'text-ink'}`}
+            >
+              {l.label}
+            </NavLink>
+          ))}
+          <a href={telLink(settings.contact.phone)} className="mt-4 flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 font-semibold text-white">
+            <Phone className="h-5 w-5" aria-hidden="true" />
+            Call {settings.contact.phone}
+          </a>
+        </nav>
       )}
     </header>
   );

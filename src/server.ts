@@ -10,7 +10,8 @@ import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
 import { migrate } from 'drizzle-orm/mysql2/migrator';
 import * as schema from './db/schema';
-import { eq, desc, asc, sql } from 'drizzle-orm';
+import { importInitialData } from './db/import';
+import { eq, desc, asc } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -72,6 +73,7 @@ async function initDB() {
             console.log(`Running migrations from: ${migrationFolder}`);
             await migrate(db, { migrationsFolder: migrationFolder });
             console.log("✅ Database schema migrated successfully");
+            await importInitialData(db);
         } else {
             console.warn(`⚠️ Migration folder not found at ${migrationFolder}. Skipping auto-migration.`);
         }
@@ -95,14 +97,43 @@ app.use(cors({
     credentials: true
 }));
 
-const uploadDir = path.join(__dirname, '..', 'uploads');
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir);
+// Uploaded photos. On the live server set UPLOAD_DIR to a folder OUTSIDE the app,
+// because every git deploy replaces the app folder and would delete photos kept inside it.
+const appRoot = path.join(__dirname, '..');
+const uploadDir = path.resolve(appRoot, process.env.UPLOAD_DIR || 'uploads');
+try {
+    fs.mkdirSync(uploadDir, { recursive: true });
+    fs.accessSync(uploadDir, fs.constants.W_OK);
+    console.log(`Uploads folder: ${uploadDir}`);
+} catch (err: any) {
+    console.error(`Uploads folder is not usable (${uploadDir}): ${err.message}. Check UPLOAD_DIR.`);
+}
+if (process.env.NODE_ENV === 'production' && uploadDir.startsWith(path.resolve(appRoot) + path.sep)) {
+    console.warn('Uploads are inside the app folder and will be lost on the next deploy. Set UPLOAD_DIR.');
+}
 
 app.use(express.json());
 
-import { toNodeHandler } from "better-auth/node";
+import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { auth } from "./auth";
 app.all("/api/auth/*path", toNodeHandler(auth));
+
+// API answers can hold private data and change at any time, so no cache or CDN may keep them.
+app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+});
+
+const requireAdmin = async (req, res, next) => {
+    try {
+        const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+        if (!session) return res.status(401).json({ error: 'Please sign in again' });
+        next();
+    } catch (err) {
+        console.error('Session check failed:', err);
+        res.status(503).json({ error: 'Could not check your sign-in' });
+    }
+};
 
 // Root Route
 // Root Route removed to allow frontend serving via express.static and catch-all
@@ -140,7 +171,7 @@ app.get('/api/projects', ensureDb, async (req, res) => {
     }
 });
 
-app.post('/api/projects', ensureDb, async (req, res) => {
+app.post('/api/projects', ensureDb, requireAdmin, async (req, res) => {
     try {
         const { units, id: clientId, ...projectData } = req.body;
 
@@ -205,7 +236,7 @@ app.post('/api/projects', ensureDb, async (req, res) => {
     }
 });
 
-app.put('/api/projects/:id', ensureDb, async (req, res) => {
+app.put('/api/projects/:id', ensureDb, requireAdmin, async (req, res) => {
     try {
         const { id } = req.params;
         // Fix: Sanitize update payload
@@ -253,8 +284,6 @@ app.put('/api/projects/:id', ensureDb, async (req, res) => {
         // Always add updatedAt
         updatePayload.updatedAt = new Date();
 
-        console.log("[DEBUG] Update Payload:", JSON.stringify(updatePayload)); // Debug log
-
         await db.update(schema.projects)
             .set(updatePayload)
             .where(eq(schema.projects.id, id));
@@ -291,11 +320,11 @@ app.put('/api/projects/:id', ensureDb, async (req, res) => {
     } catch (err: any) {
         console.error("Error updating project:", err);
         // RETURN ACTUAL ERROR FOR DEBUGGING
-        res.status(500).json({ error: "Failed to update project", details: err.message, stack: err.stack });
+        res.status(500).json({ error: "Failed to update project", details: err.message });
     }
 });
 
-app.delete('/api/projects/:id', ensureDb, async (req, res) => {
+app.delete('/api/projects/:id', ensureDb, requireAdmin, async (req, res) => {
     try {
         const { id } = req.params;
 
@@ -322,7 +351,7 @@ app.get('/api/gallery', ensureDb, async (req, res) => {
     } catch (err) { res.status(500).json({ error: "Failed to fetch gallery" }); }
 });
 
-app.post('/api/gallery', ensureDb, async (req, res) => {
+app.post('/api/gallery', ensureDb, requireAdmin, async (req, res) => {
     try {
         const newItem = { id: uuidv4(), ...req.body };
         await db.insert(schema.galleryItems).values(newItem);
@@ -331,7 +360,7 @@ app.post('/api/gallery', ensureDb, async (req, res) => {
 });
 
 // Messages API
-app.get('/api/messages', ensureDb, async (req, res) => {
+app.get('/api/messages', ensureDb, requireAdmin, async (req, res) => {
     try {
         const msgs = await db.query.messages.findMany({
             orderBy: [desc(schema.messages.date)]
@@ -342,7 +371,18 @@ app.get('/api/messages', ensureDb, async (req, res) => {
 
 app.post('/api/messages', ensureDb, async (req, res) => {
     try {
-        const newMsg = { id: uuidv4(), ...req.body, date: new Date() };
+        const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+        const newMsg = {
+            id: uuidv4(),
+            name: text(req.body?.name, 255),
+            email: text(req.body?.email, 255),
+            phone: text(req.body?.phone, 50),
+            message: text(req.body?.message, 5000),
+            date: new Date(),
+        };
+        if (!newMsg.name || !newMsg.message || !(newMsg.phone || newMsg.email)) {
+            return res.status(400).json({ error: 'Please give your name, a phone number or email, and a message' });
+        }
         await db.insert(schema.messages).values(newMsg);
         res.json(newMsg);
     } catch (err) { res.status(500).json({ error: "Failed to send message" }); }
@@ -358,7 +398,7 @@ app.get('/api/settings', ensureDb, async (req, res) => {
     } catch (err) { res.status(500).json({ error: "Failed to fetch settings" }); }
 });
 
-app.post('/api/settings', ensureDb, async (req, res) => {
+app.post('/api/settings', ensureDb, requireAdmin, async (req, res) => {
     try {
         const existing = await db.query.siteSettings.findFirst({
             where: eq(schema.siteSettings.id, 1)
@@ -376,6 +416,7 @@ app.post('/api/settings', ensureDb, async (req, res) => {
 
 // File Upload
 app.use('/uploads', express.static(uploadDir));
+app.use('/uploads', (req, res) => { res.status(404).end(); });
 const storage = multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadDir),
     filename: (req, file, cb) => {
@@ -383,11 +424,16 @@ const storage = multer.diskStorage({
         cb(null, 'file-' + uniqueSuffix + path.extname(file.originalname));
     }
 });
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
+const IMAGE_TYPES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.ico'];
+const upload = multer({
+    storage,
+    limits: { fileSize: 10 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => cb(null, IMAGE_TYPES.includes(path.extname(file.originalname).toLowerCase())),
+});
 
-app.post('/api/upload', upload.single('file'), (req, res) => {
+app.post('/api/upload', requireAdmin, upload.single('file'), (req, res) => {
     try {
-        if (!(req as any).file) return res.status(400).json({ error: 'No file uploaded' });
+        if (!(req as any).file) return res.status(400).json({ error: 'Choose a PNG, JPG, WebP, GIF, AVIF or ICO image' });
         const fileUrl = `/uploads/${(req as any).file.filename}`;
         res.json({ success: true, url: fileUrl, filename: (req as any).file.filename });
     } catch (err) {
@@ -396,75 +442,26 @@ app.post('/api/upload', upload.single('file'), (req, res) => {
     }
 });
 
+// Search engines: robots.txt and a sitemap that always lists the current projects
+const siteUrl = (process.env.FRONTEND_URL || 'https://uhudbuilders.com').replace(/\/$/, '');
+app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /login\nSitemap: ${siteUrl}/sitemap.xml\n`);
+});
+app.get('/sitemap.xml', ensureDb, async (req, res) => {
+    try {
+        const rows = await db.select({ id: schema.projects.id }).from(schema.projects);
+        const paths = ['/', '/projects', '/about', '/gallery', '/contact', ...rows.map(r => `/projects/${encodeURIComponent(r.id)}`)];
+        const urls = paths.map(p => `<url><loc>${siteUrl}${p}</loc></url>`).join('');
+        res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
+    } catch (err) {
+        console.error('Sitemap error:', err);
+        res.status(500).end();
+    }
+});
+
 // Static Files
 const distDir = path.join(__dirname, '..', 'dist');
 app.use(express.static(distDir));
-
-// Debug Route
-app.get('/debug.txt', async (req, res) => {
-    res.setHeader('Content-Type', 'text/plain');
-    const logs = [];
-    const log = (msg) => logs.push(msg);
-
-    log('--- Hostinger Debug Report ---');
-    log(`Date: ${new Date().toISOString()}`);
-    log(`Node Version: ${process.version}`);
-
-    // Env Vars
-    log('\n[1] Environment Variables:');
-    const required = ['DATABASE_URL', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL'];
-    const missing = required.filter(k => !process.env[k]);
-
-    // Firebase Check
-
-
-    if (missing.length) log(`❌ Missing: ${missing.join(', ')}`);
-    else log('✅ All required env vars present.');
-
-    // DB Connection
-    log('\n[2] MySQL Database Connection:');
-    if (process.env.DATABASE_URL) {
-        try {
-            const conn = await mysql.createConnection(process.env.DATABASE_URL);
-            await conn.ping();
-            await conn.end();
-            log('✅ Connection successful!');
-        } catch (err) {
-            log(`❌ Connection failed: ${err.message}`);
-        }
-    } else {
-        log('SKIP: No DATABASE_URL found.');
-    }
-
-    // Data Counts
-    log('\n[3] Data Counts:');
-    if (db) {
-        try {
-            const pCount = await db.select({ count: sql`count(*)` }).from(schema.projects);
-            const gCount = await db.select({ count: sql`count(*)` }).from(schema.galleryItems);
-            const mCount = await db.select({ count: sql`count(*)` }).from(schema.messages);
-            log(`Projects: ${pCount[0].count}`);
-            log(`Gallery: ${gCount[0].count}`);
-            log(`Messages: ${mCount[0].count}`);
-
-            // Debug: Show first project structure
-            // Manual fetch for debug too
-            const sample = await db.query.projects.findFirst();
-            const sampleUnits = sample ? await db.query.projectUnits.findMany({ where: eq(schema.projectUnits.projectId, sample.id) }) : [];
-
-            log(`\n[4] Sample Data Structure:`);
-            log(JSON.stringify({ ...sample, units: sampleUnits }, null, 2));
-
-        } catch (e) {
-            log(`❌ Failed to count data: ${e.message}`);
-            log(e.stack);
-        }
-    } else {
-        log('SKIP: DB not initialized');
-    }
-
-    res.send(logs.join('\n'));
-});
 
 // Catch-all
 app.get(/.*/, (req, res) => {
@@ -472,6 +469,9 @@ app.get(/.*/, (req, res) => {
     res.sendFile(path.join(distDir, 'index.html'));
 });
 
-app.listen(PORT, () => {
+// LISTEN_HOST is optional. Set it to 127.0.0.1 to keep a local copy off the network.
+const onListen = () => {
     console.log(`Server running on http://localhost:${PORT}`);
-});
+};
+if (process.env.LISTEN_HOST) app.listen(Number(PORT), process.env.LISTEN_HOST, onListen);
+else app.listen(PORT, onListen);

@@ -1,0 +1,210 @@
+/* Aref Ruqaa (headlines) and El Messiri (text) both come from Arabic calligraphy, drawn with matching Latin letters. */
+body {
+  font-family: 'El Messiri', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+.display {
+  font-family: 'Aref Ruqaa', Georgia, serif;
+  font-weight: 700;
+  line-height: 1.1;
+  padding-bottom: 0.1em;
+  text-wrap: balance;
+}
+
+:where(a, button, input, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #018c45;
+  outline-offset: 3px;
+}
+.on-dark :where(a, button):focus-visible { outline-color: #fff; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  padding: 0.7rem 1.75rem 0.6rem;
+  font-weight: 600;
+  transition: background-color 0.25s, color 0.25s, border-color 0.25s;
+}
+.btn-primary { background: #018c45; color: #fff; }
+.btn-primary:hover { background: #0a3d26; }
+.btn-outline { border-color: currentColor; }
+.btn-outline:hover { background: #0a3d26; border-color: #0a3d26; color: #fff; }
+.btn-light { background: #fff; color: #0a3d26; }
+.btn-light:hover { background: #dcebf5; }
+
+/* Hero: the four buildings rise out of the ground once, then part at different speeds as you scroll. */
+.hero { height: 150vh; color: #0a3d26; }
+.hero-stage {
+  position: sticky;
+  top: 4.75rem;
+  height: calc(100svh - 4.75rem);
+  min-height: 34rem;
+  overflow: hidden;
+  background: linear-gradient(#bfdff2, #eaf4fa 62%);
+}
+.hero-copy {
+  position: relative;
+  z-index: 2;
+  padding: clamp(1.5rem, 4.5vh, 4rem) 1rem 0;
+  text-align: center;
+  transform: translateY(calc(var(--p, 0) * -9rem));
+  opacity: calc(1 - var(--p, 0) * 1.7);
+}
+.hero-street {
+  position: absolute;
+  inset: auto 0 2.5rem;
+  height: min(44%, calc(100% - 29rem));
+  min-height: 13rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(0.5rem, 3.5vw, 4.5rem);
+}
+.hero-building { height: 100%; transform: translateY(calc(var(--p, 0) * var(--drift, 0rem))) scale(calc(1 + var(--p, 0) * 0.55)); transform-origin: bottom; }
+.hero-building:nth-child(1) { height: 84%; }
+.hero-building:nth-child(2) { height: 97%; }
+.hero-building:nth-child(3) { height: 91%; }
+.hero-building:nth-child(4) { height: 80%; }
+.hero-building img {
+  height: 100%;
+  width: auto;
+  max-width: none;
+  animation: rise 1.3s cubic-bezier(0.16, 1, 0.3, 1) calc(0.15s + var(--i) * 0.13s) both;
+}
+.hero-ground { position: absolute; inset: auto 0 0; height: 2.6rem; background: #0a3d26; z-index: 1; }
+@keyframes rise { from { transform: translateY(105%); } }
+.hero-photo { color: #fff; }
+.hero-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.55); }
+.hero-photo .hero-copy { padding-top: 22vh; }
+
+/* Project walk: the stage stays put while the buildings and the time of day change. */
+.walk { position: relative; scroll-margin-top: 4.75rem; }
+.walk-stage {
+  position: sticky;
+  top: 4.75rem;
+  height: calc(100svh - 4.75rem);
+  min-height: 36rem;
+  overflow: hidden;
+  transition: background-color 1.1s ease, color 0.6s ease;
+}
+.walk-sun {
+  position: absolute;
+  width: clamp(7rem, 13vw, 12rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: calc(38% + var(--p, 0) * 46%);
+  top: calc(10% + var(--p, 0) * var(--p, 0) * 52%);
+  background: #fffdf3;
+  opacity: 0.85;
+  transition: background-color 1.1s, opacity 1.1s;
+}
+.walk-sun.is-dusk { background: #f0b269; opacity: 0.75; }
+.walk-slide {
+  position: absolute;
+  inset: 0 0 5rem;
+  max-width: 80rem;
+  margin: auto;
+  padding: 0 2rem;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: end;
+  visibility: hidden;
+  transition: visibility 0s 0.7s;
+}
+.walk-slide.is-active { visibility: visible; transition-delay: 0s; }
+.walk-text { align-self: center; opacity: 0; transform: translateY(2rem); transition: opacity 0.35s, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+.is-past .walk-text { transform: translateY(-2rem); }
+.is-active .walk-text { opacity: 1; transform: none; transition-delay: 0.22s; }
+.walk-building { height: min(78vh, 46rem); max-height: calc(100svh - 12rem); display: flex; justify-content: center; align-items: flex-end; overflow: hidden; }
+.walk-building img { max-height: 100%; width: auto; max-width: 100%; transform: translateY(103%); transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1); }
+.is-active .walk-building img { transform: none; transition-delay: 0.12s; }
+.walk-ground { position: absolute; inset: auto 0 0; height: 5.05rem; background: #0a3d26; color: #fff; }
+.walk-nav { max-width: 80rem; margin: auto; padding: 0 2rem; height: 100%; display: flex; gap: 1.25rem; align-items: center; }
+@media (min-width: 768px) { .walk-nav { padding-right: max(2rem, calc(14rem - (100vw - 80rem) / 2)); } }
+.walk-jump { flex: 1; min-width: 0; padding: 0.75rem 0; text-align: left; opacity: 0.65; transition: opacity 0.3s; }
+.walk-jump:hover, .walk-jump[aria-current='true'] { opacity: 1; }
+.walk-bar { display: block; height: 3px; margin-bottom: 0.45rem; background: rgb(255 255 255 / 0.28); overflow: hidden; }
+.walk-bar span { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(clamp(0, calc(var(--p, 0) * var(--n) - var(--i)), 1)); }
+
+/* Plan tour: the drawing moves and zooms to the room being described. */
+.tour { position: relative; background: #fff; }
+.tour-stage {
+  position: sticky;
+  top: 4.75rem;
+  height: calc(100svh - 4.75rem);
+  min-height: 34rem;
+  max-width: 80rem;
+  margin: auto;
+  padding: 2rem;
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: 3.5rem;
+  align-items: center;
+}
+.tour-text { display: grid; }
+.tour-step { grid-area: 1 / 1; align-self: center; opacity: 0; visibility: hidden; transform: translateY(1.5rem); transition: opacity 0.3s, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s 0.3s; }
+.tour-step.is-active { opacity: 1; visibility: visible; transform: none; transition-delay: 0.2s, 0.2s, 0s; }
+.tour-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 4 / 3; max-height: 100%; border: 1px solid rgb(28 42 36 / 0.15); background: #fff; }
+.tour-frame img { width: 100%; height: 100%; object-fit: contain; transition: transform 1.2s cubic-bezier(0.5, 0, 0.1, 1); }
+
+.drift { overflow: hidden; }
+.drift img { width: 100%; height: 118%; object-fit: cover; transform: translateY(calc(var(--p, 0.5) * -15%)); }
+
+details.faq summary { list-style: none; cursor: pointer; }
+details.faq summary::-webkit-details-marker { display: none; }
+details.faq summary::after { content: '+'; flex: none; font-size: 1.9rem; line-height: 1; color: #018c45; transition: transform 0.3s; }
+details.faq[open] summary::after { transform: rotate(45deg); }
+
+dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; border: 0; background: #fff; }
+
+@media (max-width: 767px) {
+  .hero-copy .btn { padding: 0.6rem 1.15rem 0.5rem; }
+  .hero-street { height: calc(100% - 27.5rem); max-height: 24rem; gap: 0; }
+  .walk-sun { top: calc(46% + var(--p, 0) * 22%); }
+  .hero-building { margin: 0 -0.35rem; }
+  .walk-slide { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 1.5rem 1rem 0; inset: 0 0 3rem; }
+  .walk-text { align-self: start; }
+  .walk-text .btn { margin-top: 1rem; }
+  .walk-building { height: 100%; max-height: none; min-height: 0; }
+  .walk-ground { height: 3.05rem; }
+  .walk-nav { padding: 0 6rem 0 1rem; gap: 0.5rem; }
+  .walk-bar { margin: 0; }
+  .tour-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 1.75rem; padding: 1.5rem 1rem; align-items: start; }
+  .tour-frame { order: -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+  .hero { height: auto; }
+  .hero-copy, .hero-building, .drift img { transform: none; opacity: 1; }
+}
+
+.closing { position: relative; color: #fff; background: #17364d; }
+.closing.has-photo { background: linear-gradient(90deg, rgb(8 28 40 / 0.82), rgb(8 28 40 / 0.35)), var(--photo) center / cover; }
+
+/* Short phones: one clear action, so the buildings keep their space. */
+@media (max-width: 767px) and (max-height: 740px) {
+  .hero-copy .btn-outline { display: none; }
+  .hero-street { min-height: 10.5rem; height: calc(100% - 25rem); }
+}
+
+/* A framed window that opens to full width. */
+.opening { height: 190vh; background: #fff; }
+.opening-stage { position: sticky; top: 4.75rem; height: calc(100svh - 4.75rem); overflow: hidden; color: #fff; --o: clamp(0, calc(1 - var(--p, 0) * 1.6), 1); clip-path: inset(calc(var(--o) * 16%) calc(var(--o) * 26%)); }
+.opening-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(calc(1 + var(--o) * 0.18)); }
+.opening-stage::after { content: ''; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgb(6 30 20 / 0.82)); }
+.opening-text { position: absolute; z-index: 1; left: 0; right: 0; bottom: clamp(3rem, 9vh, 6rem); max-width: 80rem; margin: auto; padding: 0 2rem; opacity: clamp(0, calc((var(--p, 0) - 0.5) * 4), 1); }
+.photo-note { font-size: 0.9rem; opacity: 0.8; }
+.opening .photo-note { position: absolute; z-index: 1; left: 0; right: 0; bottom: 1.1rem; max-width: 80rem; margin: auto; padding: 0 2rem; }
+@media (max-width: 767px) {
+  .opening-text, .opening .photo-note { padding: 0 1rem; }
+  .opening-text { bottom: 5rem; padding-right: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening { height: auto; }
+  .opening-stage { position: relative; top: 0; clip-path: none; }
+  .opening-text { opacity: 1; }
+}

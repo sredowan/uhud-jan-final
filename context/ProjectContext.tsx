@@ -1,8 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { Project, SiteSettings, GalleryItem, ContactMessage, ContactFormData } from '../types';
 
 // We now fetch from our own API instead of Firebase/Dummy Data
-const API_URL = 'http://localhost:3001/api'; // Or relative '/api' in production
 
 interface ProjectContextType {
   projects: Project[];
@@ -19,6 +18,7 @@ interface ProjectContextType {
   removeFromGallery: (id: string) => Promise<void>;
 
   messages: ContactMessage[];
+  loadMessages: () => Promise<void>;
   addMessage: (data: ContactFormData) => Promise<void>;
   deleteMessage: (id: string) => Promise<void>;
 
@@ -41,6 +41,16 @@ const DEFAULT_SETTINGS: SiteSettings = {
   seo: {}
 };
 
+// Saved settings can be missing whole groups, so fill each group in rather than replacing it.
+const withDefaults = (saved: Partial<SiteSettings>): SiteSettings => ({
+  ...DEFAULT_SETTINGS,
+  ...saved,
+  contact: { ...DEFAULT_SETTINGS.contact, ...saved.contact },
+  social: { ...DEFAULT_SETTINGS.social, ...saved.social },
+  content: { ...DEFAULT_SETTINGS.content, ...saved.content },
+  homePage: { ...DEFAULT_SETTINGS.homePage, ...saved.homePage }
+});
+
 export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
@@ -53,19 +63,17 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLoading(true);
     setError(null);
     try {
-      const [projRes, gallRes, msgRes, setRes] = await Promise.all([
+      const [projRes, gallRes, setRes] = await Promise.all([
         fetch('/api/projects'),
         fetch('/api/gallery'),
-        fetch('/api/messages'),
         fetch('/api/settings')
       ]);
 
       if (projRes.ok) setProjects(await projRes.json());
       if (gallRes.ok) setGallery(await gallRes.json());
-      if (msgRes.ok) setMessages(await msgRes.json());
       if (setRes.ok) {
         const fetchedSettings = await setRes.json();
-        setSettings({ ...DEFAULT_SETTINGS, ...fetchedSettings });
+        setSettings(withDefaults(fetchedSettings));
       }
     } catch (err: any) {
       console.error("Error fetching data:", err);
@@ -136,25 +144,40 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const removeFromGallery = async (id: string) => { };
 
+  // Only the admin page asks for these; the server refuses anyone who is not signed in.
+  const loadMessages = useCallback(async () => {
+    const res = await fetch('/api/messages');
+    if (res.ok) setMessages(await res.json());
+  }, []);
+
   const addMessage = async (data: ContactFormData) => {
     const res = await fetch('/api/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
+    if (!res.ok) throw new Error('Failed to send message');
     const newMsg = await res.json();
     setMessages(prev => [newMsg, ...prev]);
   };
 
   const deleteMessage = async (id: string) => { };
-  const updateSettings = async (settings: SiteSettings) => { };
+  const updateSettings = async (next: SiteSettings) => {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(next)
+    });
+    if (!res.ok) throw new Error('Failed to save settings');
+    setSettings(withDefaults(await res.json()));
+  };
   const seedDatabase = async () => { };
 
   return (
     <ProjectContext.Provider value={{
       projects, loading, error, addProject, updateProject, deleteProject, reorderProjects, getProject,
       gallery, addToGallery, removeFromGallery,
-      messages, addMessage, deleteMessage,
+      messages, loadMessages, addMessage, deleteMessage,
       settings, updateSettings, seedDatabase
     }}>
       {children}

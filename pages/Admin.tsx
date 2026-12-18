@@ -15,7 +15,7 @@ const Admin: React.FC = () => {
   const {
     projects, addProject, updateProject, deleteProject, reorderProjects,
     gallery, addToGallery, removeFromGallery,
-    messages, deleteMessage,
+    messages, loadMessages, deleteMessage,
     settings, updateSettings, seedDatabase,
     loading, error
   } = useProjects();
@@ -50,6 +50,10 @@ const Admin: React.FC = () => {
     }
   }, [session, isAuthPending, navigate]);
 
+
+  useEffect(() => {
+    if (session) loadMessages();
+  }, [session, loadMessages]);
 
   // --- Upload Handler ---
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: 'headerLogo' | 'footerLogo' | 'favicon' | 'heroImage') => {

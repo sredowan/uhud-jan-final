@@ -3,62 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GreenHorizon Developers</title>
+    <title>Uhud Builders Ltd | Apartments in Dhaka</title>
+    <meta name="description" content="Uhud Builders develops apartment buildings in Dhaka. See our projects in Hazaribagh, Mohammadpur and Dhanmondi, with unit sizes and floor plans." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Uhud Builders Ltd" />
+    <link rel="icon" href="/logo.png" />
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=El+Messiri:wght@400..700&display=swap" rel="stylesheet" />
     <script>
       tailwind.config = {
         theme: {
           extend: {
             colors: {
               primary: '#018c45',
+              bottle: '#0a3d26',
+              sky: { DEFAULT: '#dcebf5', light: '#eff6fa' },
+              ink: '#1c2a24',
+              muted: '#55655d',
+              ochre: '#a8700f',
               secondary: '#ffffff',
-              dark: '#1a1a1a',
-              light: '#f4f4f4'
+              dark: '#0a3d26',
+              light: '#eff6fa'
             },
-            fontFamily: {
-              sans: ['Inter', 'sans-serif'],
-            },
-            animation: {
-              'fade-in': 'fadeIn 0.5s ease-out',
-              'slide-up': 'slideUp 0.5s ease-out',
-            },
-            keyframes: {
-              fadeIn: {
-                '0%': { opacity: '0' },
-                '100%': { opacity: '1' },
-              },
-              slideUp: {
-                '0%': { transform: 'translateY(20px)', opacity: '0' },
-                '100%': { transform: 'translateY(0)', opacity: '1' },
-              }
-            }
+            fontFamily: { sans: ['"El Messiri"', 'system-ui', 'sans-serif'], display: ['"Aref Ruqaa"', 'Georgia', 'serif'] },
+            animation: { 'fade-in': 'fadeIn 0.3s ease-out', 'slide-up': 'fadeIn 0.3s ease-out' },
+            keyframes: { fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } } }
           }
         }
       }
     </script>
-    <style>
-      body {
-        font-family: 'Inter', sans-serif;
-      }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://esm.sh/react@^19.2.3",
-    "react/": "https://esm.sh/react@^19.2.3/",
-
-    "react-router-dom": "https://esm.sh/react-router-dom@^7.10.1",
-    "lucide-react": "https://esm.sh/lucide-react@^0.561.0",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "vite": "https://esm.sh/vite@^7.2.7",
-    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2"
-  }
-}
-</script>
-<link rel="stylesheet" href="/index.css">
-</head>
-  <body class="bg-gray-50 text-gray-800 antialiased">
+  </head>
+  <body class="bg-white text-ink antialiased">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
   </body>

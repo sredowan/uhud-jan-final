@@ -59,3 +59,18 @@ You must verify these files exist on the server as they are **not** in GitHub fo
 
 -   **Logs**: Check `server_error.log` in the root folder using File Manager if the site doesn't load.
 -   **Dependencies**: Ensure `framework` like `vite` or `tsx` are installed. Using `npm install` handles this.
+
+## 8. Project photos (UPLOAD_DIR)
+
+Every git deploy replaces the app folder, so photos kept inside it are deleted. Keep them outside:
+
+1.  In **File Manager**, create a folder next to `domains`, for example `/home/u573249974/uhud-uploads`.
+2.  Upload everything from the local `uploads` folder into it. Do not rename the files: the database refers to them by name.
+3.  In the Node.js app's **Environment Variables**, set `UPLOAD_DIR=/home/u573249974/uhud-uploads`.
+4.  Restart the app. The log should show `Uploads folder: /home/u573249974/uhud-uploads`.
+
+Photos still load from `/uploads/...` on the website, and new Admin uploads go to the same folder.
+
+## 9. Admin account and secrets
+*   Nobody can register on the website. To create the admin or reset its password, run `ADMIN_EMAIL=... ADMIN_PASSWORD=... npx tsx src/scripts/set-admin.ts` with `DATABASE_URL` pointing at the right database.
+*   Real settings live only in hPanel's **Environment Variables**. `.env.example` lists them. Never commit `.env.production`: this repository is public.

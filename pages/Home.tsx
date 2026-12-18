@@ -1,114 +1,138 @@
 import React from 'react';
-import { useProjects } from '../context/ProjectContext';
-import ProjectCard from '../components/ProjectCard';
-import { ArrowRight, CheckCircle2, Award, Clock, Users, Edit2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useProjects } from '../context/ProjectContext';
+import StreetHero from '../components/StreetHero';
+import ProjectWalk from '../components/ProjectWalk';
+import PlanTour from '../components/PlanTour';
+import ScrollPhoto from '../components/ScrollPhoto';
+import OpeningPhoto from '../components/OpeningPhoto';
+import WhatsAppIcon from '../components/WhatsAppIcon';
+import { telLink, whatsappLink } from '../lib/site';
+import { usePageMeta } from '../lib/meta';
+import { FAQS } from '../lib/faqs';
+
+export const PROMISES = [
+  { title: 'Materials we can name', text: 'We build with BSRM steel and Lafarge Holcim cement. Ask us what is going into your building and we will tell you.' },
+  { title: 'A handover date we work to', text: 'Each project is planned and tracked against its handover date, so you can plan your move.' },
+  { title: 'A layout that suits your family', text: 'Tell us early and we can look at adjusting the inside of your apartment to fit how you live.' },
+];
+
+const AREAS = [
+  { name: 'Mohammadpur', project: 'lqCkzVoEH0xrHScA5ARS', text: 'Uhud Mayer Badon stands on Babri Mosque Road in Jafrabad, in front of the Babri Masjid. Schools, madrasas, the bazaar and the Mohammadpur, Shankar and Basila bus stands are all close.' },
+  { name: 'Hazaribagh', project: '0eKXTEZBVrZV4b71gl4q', text: 'Uhud Hafeez Palace is in Enayetganj, with two-bedroom homes for smaller families. Uhud Sarkar Garder is coming to Moneshwar Road, near BGB Gate No. 5.' },
+  { name: 'Dhanmondi', project: '5ab3a58d-0579-45f2-bc30-5e3d93e2df79', text: 'Uhud Tower is our upcoming project here. Our office is in West Dhanmondi too, so you can sit down with us and look at the plans.' },
+];
 
 const Home: React.FC = () => {
   const { projects, settings } = useProjects();
-  const featuredProjects = projects.slice(0, 3);
+  const { homePage, content, contact } = settings;
+  const whatsapp = whatsappLink(settings, 'Assalamu alaikum, I would like to know more about your apartments.');
+  const planProject = projects.find(p => p.id === '0eKXTEZBVrZV4b71gl4q');
+
+  usePageMeta(
+    settings.seo?.siteTitle || 'Apartments in Dhaka | Uhud Builders Ltd',
+    settings.seo?.metaDescription || 'New two and three-bedroom apartments in Mohammadpur, Hazaribagh and Dhanmondi, Dhaka. See unit sizes and floor plans from Uhud Builders and book a site visit.',
+    {
+      image: '/images/uhud-hafeez.png',
+      schema: {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Organization',
+            name: 'Uhud Builders Ltd',
+            url: window.location.origin,
+            logo: `${window.location.origin}/logo.png`,
+            telephone: contact.phone,
+            email: contact.email,
+            address: { '@type': 'PostalAddress', streetAddress: contact.address, addressLocality: 'Dhaka', addressCountry: 'BD' },
+          },
+          { '@type': 'FAQPage', mainEntity: FAQS.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
+        ],
+      },
+    }
+  );
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div>
+      <StreetHero
+        title={homePage?.heroTitle || 'Apartments in Dhaka,\nbuilt as an amanah'}
+        subtitle={homePage?.heroSubtitle || content.aboutUsShort || 'An amanah is something entrusted to your care. That is how we treat every family home we build in Mohammadpur, Hazaribagh and Dhanmondi.'}
+        projects={projects}
+        image={homePage?.heroImage}
+      />
 
-      {/* Hero Section */}
-      <section className="relative h-[85vh] flex items-center justify-center">
-        <div className="absolute inset-0 z-0">
-          <img
-            src={settings.homePage?.heroImage || "https://images.unsplash.com/photo-1486325212027-8081e485255e?auto=format&fit=crop&q=80&w=1920"}
-            alt="Modern Architecture"
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-black/50" />
-        </div>
+      {projects.length > 0 && <ProjectWalk projects={projects.slice(0, 5)} />}
 
-        <div className="container relative z-10 px-4 text-center text-white">
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 leading-tight whitespace-pre-line">
-            {settings.homePage?.heroTitle || "Building Dreams,\nCreating Legacies."}
-          </h1>
-          <p className="text-lg md:text-xl text-gray-200 mb-8 max-w-2xl mx-auto">
-            {settings.homePage?.heroSubtitle || settings.content.aboutUsShort}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link to="/projects" className="bg-primary hover:bg-green-700 text-white px-8 py-3.5 rounded-full font-semibold transition-all transform hover:scale-105">
-              Explore Our Projects
-            </Link>
-            <Link to="/contact" className="bg-white hover:bg-gray-100 text-gray-900 px-8 py-3.5 rounded-full font-semibold transition-all">
-              Contact Us
-            </Link>
-          </div>
-        </div>
-      </section>
+      <PlanTour projectId={planProject?.id} />
 
-      {/* Featured Projects */}
-      <section className="py-20 bg-gray-50">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-end mb-12">
-            <div>
-              <span className="text-primary font-semibold tracking-wider uppercase text-sm">Our Portfolio</span>
-              <h2 className="text-3xl font-bold text-gray-900 mt-2">Featured Projects</h2>
+      <OpeningPhoto
+        src="/images/site/interior.webp"
+        alt="Living and dining room of a Dhaka family apartment in morning light, with a balcony beyond"
+        title="Morning light, and room for everyone"
+        text="Separate bedrooms, a proper dining space and balconies that bring in fresh air."
+      />
+
+      {homePage?.showWhyChooseUs !== false && (
+        <section className="bg-sky-light">
+          <div className="mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-8 lg:grid-cols-2 lg:gap-20 lg:py-32">
+            <ScrollPhoto src="/images/site/structure.webp" alt="Steel reinforcement and concrete columns on a building site" className="aspect-[4/3] lg:aspect-[4/5]" />
+            <div className="self-center">
+              <h2 className="display text-[clamp(2.2rem,4.2vw,4rem)] text-bottle">A trust is kept in the details</h2>
+              <dl className="mt-10 space-y-8">
+                {PROMISES.map(p => (
+                  <div key={p.title}>
+                    <dt className="text-2xl font-semibold leading-snug text-ink">{p.title}</dt>
+                    <dd className="mt-1 max-w-lg text-lg text-muted">{p.text}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-            <Link to="/projects" className="hidden md:flex items-center gap-2 text-primary font-semibold hover:text-green-700">
-              View All <ArrowRight className="w-4 h-4" />
-            </Link>
           </div>
+        </section>
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {featuredProjects.map(project => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </div>
-
-          <div className="mt-8 md:hidden text-center">
-            <Link to="/projects" className="inline-flex items-center gap-2 text-primary font-semibold">
-              View All <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
+      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-8 lg:py-32">
+        <h2 className="display max-w-3xl text-[clamp(2.2rem,4.2vw,4rem)] text-bottle">Near the masjid, the school and the bazaar</h2>
+        <p className="mt-4 max-w-xl text-lg text-muted sm:text-xl">We build in neighbourhoods where daily life is already close by.</p>
+        <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-12">
+          {AREAS.map(a => (
+            <div key={a.name} className="flex flex-col items-start border-t-2 border-bottle pt-5">
+              <h3 className="text-2xl font-semibold text-ink">Apartments in {a.name}</h3>
+              <p className="mt-2 text-lg text-muted">{a.text}</p>
+              {projects.some(p => p.id === a.project) && (
+                <Link to={`/projects/${a.project}`} className="mt-4 font-semibold text-primary underline decoration-2 underline-offset-4 hover:text-bottle">
+                  See {projects.find(p => p.id === a.project)?.title}
+                </Link>
+              )}
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Why Choose Us */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16 max-w-3xl mx-auto">
-            <span className="text-primary font-semibold tracking-wider uppercase text-sm">Why Choose Us</span>
-            <h2 className="text-3xl font-bold text-gray-900 mt-2 mb-4">Excellence in Every Detail</h2>
-            <p className="text-gray-600">
-              With over 20 years of experience, we pride ourselves on delivering exceptional quality and value to our clients.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {[
-              { icon: CheckCircle2, title: 'Quality Build', desc: 'We stress on using the best raw materials like BSRM steel and Lafarge Holcim cement to ensure your safety.' },
-              { icon: Clock, title: 'On Time Handover', desc: 'We value your time. Our rigorous project management ensures we deliver your dream home exactly when promised.' },
-              { icon: Edit2, title: 'Customisable', desc: 'Your home, your choice. We offer flexible internal layout options to perfectly suit your family requirements.' },
-            ].map((item, idx) => (
-              <div key={idx} className="p-6 bg-gray-50 rounded-xl hover:bg-green-50 transition-colors group text-center">
-                <div className="inline-block p-4 bg-white rounded-full shadow-sm mb-4 group-hover:bg-primary group-hover:text-white transition-colors">
-                  <item.icon className="w-8 h-8 text-primary group-hover:text-white" />
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">{item.title}</h3>
-                <p className="text-gray-600 text-sm">{item.desc}</p>
-              </div>
+      <section className="bg-sky-light">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[1fr_1.6fr] lg:gap-20 lg:py-28">
+          <h2 className="display text-[clamp(2.2rem,4.2vw,4rem)] text-bottle">Questions families ask us</h2>
+          <div className="divide-y divide-bottle/20 border-y border-bottle/20">
+            {FAQS.map(f => (
+              <details key={f.q} className="faq group" name="faq">
+                <summary className="flex items-center justify-between gap-6 py-5 text-xl font-semibold text-ink">{f.q}</summary>
+                <p className="max-w-2xl pb-6 text-lg text-muted">{f.a}</p>
+              </details>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="bg-primary py-16">
-        <div className="container mx-auto px-4 text-center text-white">
-          <h2 className="text-3xl md:text-4xl font-bold mb-6">Ready to Find Your Dream Property?</h2>
-          <p className="text-green-100 mb-8 text-lg max-w-2xl mx-auto">
-            Schedule a consultation with our experts today and take the first step towards your new home.
-          </p>
-          <Link to="/contact" className="inline-block bg-white text-primary hover:bg-gray-100 px-8 py-3.5 rounded-full font-bold shadow-lg transition-transform hover:-translate-y-1">
-            Get in Touch
-          </Link>
+      <section className="closing has-photo on-dark" style={{ '--photo': 'url(/images/site/dusk.webp)' } as React.CSSProperties}>
+        <div className="relative mx-auto max-w-7xl px-4 py-24 sm:px-8 lg:py-40">
+          <h2 className="display max-w-3xl text-[clamp(2.6rem,6vw,5.2rem)]">We would be glad to welcome you</h2>
+          <p className="mt-5 max-w-xl text-xl text-white/85">Come for tea at our Dhanmondi office, or meet us at the site. Call to choose a time.</p>
+          <div className="mt-9 flex flex-wrap items-center gap-4">
+            <a href={telLink(contact.phone)} className="btn btn-light text-xl">Call {contact.phone}</a>
+            {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="btn btn-outline text-xl"><WhatsAppIcon className="h-6 w-6" /> Message on WhatsApp</a>}
+          </div>
         </div>
       </section>
-
     </div>
   );
 };
