@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import { Mail, Lock, AlertCircle, ArrowRight } from 'lucide-react';
 import { authClient } from '../lib/auth-client'; // We'll create this next
-import { useNavigate } from 'react-router-dom';
 
 const Login: React.FC = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
-    const navigate = useNavigate();
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -17,14 +15,16 @@ const Login: React.FC = () => {
 
         try {
             const { data, error } = await authClient.signIn.email({
-                email,
+                email: email.trim(),
                 password,
             });
 
             if (error) {
                 setError(error.message || 'Login failed');
             } else {
-                navigate('/admin');
+                // A full page load, because the app may still remember that nobody was signed in.
+                window.location.assign('/admin');
+                return;
             }
         } catch (err) {
             setError('An unexpected error occurred');
@@ -56,6 +56,7 @@ const Login: React.FC = () => {
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
                                 <input
                                     type="email"
+                                    autoComplete="username"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none"
@@ -71,6 +72,7 @@ const Login: React.FC = () => {
                                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
                                 <input
                                     type="password"
+                                    autoComplete="current-password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none"

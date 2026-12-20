@@ -23,7 +23,7 @@ const NightHero: React.FC<Props> = ({ title, subtitle, image }) => {
             <div className="hero-sides" aria-hidden="true"><i /><i className="hero-river" /></div>
             <div className="hero-scene">
               <img src="/images/hero/ribbon.webp" width="1664" height="936" {...{ fetchpriority: 'high' }}
-                alt="Uhud Hafeez Palace, Uhud Mayer Badon, Uhud Sarkar Garder and Uhud Tower lit up at night in Dhaka, joined by the light trail of a rickshaw" />
+                alt="Uhud Hafeez Palace, Uhud Mayer Badhon, Uhud Sarkar Garden and Uhud Tower lit up at night in Dhaka, joined by the light trail of a rickshaw" />
               <svg viewBox="0 0 1664 936" aria-hidden="true"><path d={RIBBON} pathLength="100" /><path d={RIBBON} pathLength="100" /></svg>
               <img src="/images/hero/lanterns.webp" width="1664" height="936" alt="" className="hero-river" />
             </div>

@@ -8,6 +8,13 @@
       "when": 1768307936912,
       "tag": "0000_charming_cannonball",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1797609595494,
+      "tag": "0001_project_spellings",
+      "breakpoints": true
     }
   ]
 }

@@ -18,8 +18,8 @@ export const PROMISES = [
 ];
 
 const AREAS = [
-  { name: 'Mohammadpur', project: 'lqCkzVoEH0xrHScA5ARS', text: 'Uhud Mayer Badon stands on Babri Mosque Road in Jafrabad, in front of the Babri Masjid. Schools, madrasas, the bazaar and the Mohammadpur, Shankar and Basila bus stands are all close.' },
-  { name: 'Hazaribagh', project: '0eKXTEZBVrZV4b71gl4q', text: 'Uhud Hafeez Palace is in Enayetganj, with two-bedroom homes for smaller families. Uhud Sarkar Garder is coming to Moneshwar Road, near BGB Gate No. 5.' },
+  { name: 'Mohammadpur', project: 'lqCkzVoEH0xrHScA5ARS', text: 'Uhud Mayer Badhon stands on Babri Mosque Road in Jafrabad, in front of the Babri Masjid. Schools, madrasas, the bazaar and the Mohammadpur, Shankar and Basila bus stands are all close.' },
+  { name: 'Hazaribagh', project: '0eKXTEZBVrZV4b71gl4q', text: 'Uhud Hafeez Palace is in Enayetganj, with two-bedroom homes for smaller families. Uhud Sarkar Garden is coming to Moneshwar Road, near BGB Gate No. 5.' },
   { name: 'Dhanmondi', project: '5ab3a58d-0579-45f2-bc30-5e3d93e2df79', text: 'Uhud Tower is our upcoming project here. Our office is in West Dhanmondi too, so you can sit down with us and look at the plans.' },
 ];
 
