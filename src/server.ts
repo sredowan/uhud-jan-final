@@ -11,7 +11,7 @@ import mysql from 'mysql2/promise';
 import { migrate } from 'drizzle-orm/mysql2/migrator';
 import * as schema from './db/schema';
 import { importInitialData } from './db/import';
-import { eq, desc, asc } from 'drizzle-orm';
+import { eq, desc, asc, inArray, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -112,7 +112,7 @@ if (process.env.NODE_ENV === 'production' && uploadDir.startsWith(path.resolve(a
     console.warn('Uploads are inside the app folder and will be lost on the next deploy. Set UPLOAD_DIR.');
 }
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { auth } from "./auth";
@@ -148,7 +148,7 @@ const requireAdmin = async (req, res, next) => {
 app.get('/api/projects', ensureDb, async (req, res) => {
     try {
         const projectsData = await db.query.projects.findMany({
-            orderBy: [asc(schema.projects.order)],
+            orderBy: [asc(schema.projects.order), asc(schema.projects.createdAt)],
         });
 
         const unitsData = await db.query.projectUnits.findMany();
@@ -194,10 +194,11 @@ app.post('/api/projects', ensureDb, requireAdmin, async (req, res) => {
             buildingAmenities: amenitiesValue
         };
 
+        const [last] = await db.select({ n: sql<number>`max(${schema.projects.order})` }).from(schema.projects);
         await db.insert(schema.projects).values({
             id: projectId,
             ...preparedProject,
-            order: Date.now(),
+            order: Math.min(Number(last?.n ?? 0) + 1, 2147483647), // the biggest number this column can hold
         });
         if (units && units.length > 0) {
             const unitsWithId = units.map(u => {
@@ -233,6 +234,23 @@ app.post('/api/projects', ensureDb, requireAdmin, async (req, res) => {
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Failed to create project" });
+    }
+});
+
+// Saves the order projects appear in. Must stay above the /:id route.
+app.put('/api/projects/order', ensureDb, requireAdmin, async (req, res) => {
+    const ids = idList(req.body?.ids);
+    if (!ids) return res.status(400).json({ error: 'No projects were given' });
+    try {
+        await db.transaction(async (tx) => {
+            for (const [i, id] of ids.entries()) {
+                await tx.update(schema.projects).set({ order: i + 1 }).where(eq(schema.projects.id, id));
+            }
+        });
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Project order failed:', err);
+        res.status(500).json({ error: 'The new order could not be saved' });
     }
 });
 
@@ -328,6 +346,9 @@ app.delete('/api/projects/:id', ensureDb, requireAdmin, async (req, res) => {
     try {
         const { id } = req.params;
 
+        // Its gallery photos stay, waiting to be put somewhere else
+        await db.update(schema.galleryItems).set({ projectId: null }).where(eq(schema.galleryItems.projectId, id));
+
         // Manual Cascade Delete: Delete units first
         await db.delete(schema.projectUnits).where(eq(schema.projectUnits.projectId, id));
 
@@ -342,21 +363,151 @@ app.delete('/api/projects/:id', ensureDb, requireAdmin, async (req, res) => {
 });
 
 // Gallery API
+const GALLERY_MAX = 200;
+
+const idList = (value: unknown): string[] | null =>
+    Array.isArray(value) && value.length > 0 && value.length <= GALLERY_MAX && value.every(v => typeof v === 'string' && v.length <= 36)
+        ? value : null;
+
+/** Reads the parts of a photo that may be set. Throws a message the admin page can show. */
+const readPhotoFields = async (body: any) => {
+    const fields: { caption?: string; projectId?: string | null; categoryId?: string | null; takenAt?: string } = {};
+    if (body.caption !== undefined) fields.caption = String(body.caption ?? '').trim().slice(0, 500);
+    if (body.takenAt !== undefined) {
+        const day = String(body.takenAt);
+        const time = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
+        if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== day || day < '1990-01-01' || time > Date.now() + 864e5) {
+            throw new Error('Choose a photo date that is not in the future');
+        }
+        fields.takenAt = day;
+    }
+    if (body.projectId || body.categoryId) {
+        const [table, id] = body.projectId ? [schema.projects, body.projectId] : [schema.galleryCategories, body.categoryId];
+        const [found] = await db.select({ id: (table as any).id }).from(table).where(eq((table as any).id, String(id)));
+        if (!found) throw new Error('That category no longer exists. Refresh the page.');
+        fields.projectId = body.projectId ? found.id : null;
+        fields.categoryId = body.projectId ? null : found.id;
+    }
+    return fields;
+};
+
+/** Deletes an uploaded picture file once nothing on the site shows it any more. */
+const removeUnusedUpload = async (url: string) => {
+    const name = /^\/uploads\/(file-[\w-]+\.\w+)$/.exec(url)?.[1];
+    if (!name) return;
+    const [photos, projects, units, settings] = await Promise.all([
+        db.select({ a: schema.galleryItems.url }).from(schema.galleryItems),
+        db.select({ a: schema.projects.imageUrl, b: schema.projects.logoUrl, c: schema.projects.description }).from(schema.projects),
+        db.select({ a: schema.projectUnits.floorPlanImage }).from(schema.projectUnits),
+        db.select({ a: schema.siteSettings.settings }).from(schema.siteSettings),
+    ]);
+    if (JSON.stringify([photos, projects, units, settings]).includes(name)) return;
+    await fs.promises.unlink(path.join(uploadDir, name)).catch(err => {
+        if (err.code !== 'ENOENT') console.error('Could not delete a picture file:', err.message);
+    });
+};
+
 app.get('/api/gallery', ensureDb, async (req, res) => {
     try {
-        const items = await db.query.galleryItems.findMany({
-            orderBy: [desc(schema.galleryItems.createdAt)]
-        });
+        const { id, url, caption, projectId, categoryId, takenAt, createdAt } = schema.galleryItems;
+        const items = await db.select({ id, url, caption, projectId, categoryId, takenAt, createdAt }).from(schema.galleryItems)
+            .orderBy(desc(sql`coalesce(${takenAt}, date(${createdAt}))`), desc(createdAt), asc(id));
         res.json(items);
-    } catch (err) { res.status(500).json({ error: "Failed to fetch gallery" }); }
+    } catch (err) {
+        console.error('Gallery failed:', err);
+        res.status(500).json({ error: "Failed to fetch gallery" });
+    }
 });
 
 app.post('/api/gallery', ensureDb, requireAdmin, async (req, res) => {
+    const url = String(req.body?.url || '');
+    if (!/^(\/uploads\/|https:\/\/)\S+$/.test(url)) return res.status(400).json({ error: 'Upload a photo first' });
+    let fields;
+    try { fields = await readPhotoFields(req.body); } catch (err: any) { return res.status(400).json({ error: err.message }); }
     try {
-        const newItem = { id: uuidv4(), ...req.body };
-        await db.insert(schema.galleryItems).values(newItem);
-        res.json(newItem);
-    } catch (err) { res.status(500).json({ error: "Failed to add gallery item" }); }
+        const item = { id: uuidv4(), url, projectId: null, categoryId: null, takenAt: new Date().toISOString().slice(0, 10), ...fields, createdAt: new Date() };
+        await db.insert(schema.galleryItems).values(item);
+        res.json(item);
+    } catch (err) {
+        console.error('Adding a photo failed:', err);
+        res.status(500).json({ error: 'The photo could not be saved' });
+    }
+});
+
+// Changes one or many photos at once
+app.put('/api/gallery', ensureDb, requireAdmin, async (req, res) => {
+    const ids = idList(req.body?.ids);
+    if (!ids) return res.status(400).json({ error: 'Choose at least one photo' });
+    let fields;
+    try { fields = await readPhotoFields(req.body); } catch (err: any) { return res.status(400).json({ error: err.message }); }
+    if (!Object.keys(fields).length) return res.status(400).json({ error: 'Nothing to change' });
+    try {
+        await db.update(schema.galleryItems).set(fields).where(inArray(schema.galleryItems.id, ids));
+        res.json(fields);
+    } catch (err) {
+        console.error('Changing photos failed:', err);
+        res.status(500).json({ error: 'The change could not be saved' });
+    }
+});
+
+app.delete('/api/gallery', ensureDb, requireAdmin, async (req, res) => {
+    const ids = idList(req.body?.ids);
+    if (!ids) return res.status(400).json({ error: 'Choose at least one photo' });
+    try {
+        const rows = await db.select({ url: schema.galleryItems.url }).from(schema.galleryItems).where(inArray(schema.galleryItems.id, ids));
+        await db.delete(schema.galleryItems).where(inArray(schema.galleryItems.id, ids));
+        for (const row of rows) await removeUnusedUpload(row.url);
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Deleting photos failed:', err);
+        res.status(500).json({ error: 'The photos could not be deleted' });
+    }
+});
+
+const categoryName = async (req, ownId?: string) => {
+    const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (!name) throw new Error('Type a name for the category');
+    const rows = await db.select().from(schema.galleryCategories);
+    if (rows.some(c => c.id !== ownId && c.name.toLowerCase() === name.toLowerCase())) throw new Error(`You already have a category called ${name}`);
+    return name;
+};
+
+app.get('/api/gallery-categories', ensureDb, async (req, res) => {
+    try {
+        const { id, name, createdAt } = schema.galleryCategories;
+        res.json(await db.select({ id, name }).from(schema.galleryCategories).orderBy(asc(createdAt), asc(name)));
+    } catch (err) {
+        console.error('Categories failed:', err);
+        res.status(500).json({ error: 'Categories could not be loaded' });
+    }
+});
+
+app.post('/api/gallery-categories', ensureDb, requireAdmin, async (req, res) => {
+    try {
+        const category = { id: uuidv4(), name: await categoryName(req) };
+        await db.insert(schema.galleryCategories).values(category);
+        res.json(category);
+    } catch (err: any) { res.status(400).json({ error: err.message }); }
+});
+
+app.put('/api/gallery-categories/:id', ensureDb, requireAdmin, async (req, res) => {
+    try {
+        const name = await categoryName(req, req.params.id);
+        await db.update(schema.galleryCategories).set({ name }).where(eq(schema.galleryCategories.id, req.params.id));
+        res.json({ id: req.params.id, name });
+    } catch (err: any) { res.status(400).json({ error: err.message }); }
+});
+
+app.delete('/api/gallery-categories/:id', ensureDb, requireAdmin, async (req, res) => {
+    try {
+        const photos = await db.select({ id: schema.galleryItems.id }).from(schema.galleryItems).where(eq(schema.galleryItems.categoryId, req.params.id));
+        if (photos.length) return res.status(409).json({ error: 'Move or delete the photos in this category first' });
+        await db.delete(schema.galleryCategories).where(eq(schema.galleryCategories.id, req.params.id));
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Deleting a category failed:', err);
+        res.status(500).json({ error: 'The category could not be deleted' });
+    }
 });
 
 // Messages API
@@ -388,13 +539,30 @@ app.post('/api/messages', ensureDb, async (req, res) => {
     } catch (err) { res.status(500).json({ error: "Failed to send message" }); }
 });
 
+app.put('/api/messages/:id', ensureDb, requireAdmin, async (req, res) => {
+    try {
+        await db.update(schema.messages).set({ read: Boolean(req.body?.read) }).where(eq(schema.messages.id, req.params.id));
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ error: 'The message could not be updated' }); }
+});
+
+app.delete('/api/messages/:id', ensureDb, requireAdmin, async (req, res) => {
+    try {
+        await db.delete(schema.messages).where(eq(schema.messages.id, req.params.id));
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ error: 'The message could not be deleted' }); }
+});
+
 // Settings API
 app.get('/api/settings', ensureDb, async (req, res) => {
     try {
         const settings = await db.query.siteSettings.findFirst({
             where: eq(schema.siteSettings.id, 1)
         });
-        res.json(settings?.settings || {});
+        // MariaDB, which the live server uses, hands JSON back as plain text
+        let saved: any = settings?.settings || {};
+        while (typeof saved === 'string') saved = JSON.parse(saved);
+        res.json(saved || {});
     } catch (err) { res.status(500).json({ error: "Failed to fetch settings" }); }
 });
 
@@ -467,6 +635,14 @@ app.use(express.static(distDir));
 app.get(/.*/, (req, res) => {
     if (req.path.startsWith('/api')) return res.status(404).json({ error: 'API Not Found' });
     res.sendFile(path.join(distDir, 'index.html'));
+});
+
+// Anything that goes wrong on the way in, such as a picture that is too big, answers in plain words
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const tooBig = err?.code === 'LIMIT_FILE_SIZE' || err?.type === 'entity.too.large';
+    if (!tooBig) console.error('Request failed:', err);
+    res.status(tooBig ? 413 : err?.status || 500).json({ error: tooBig ? 'That file is too big. The limit is 10 MB.' : 'Something went wrong. Try again.' });
 });
 
 // LISTEN_HOST is optional. Set it to 127.0.0.1 to keep a local copy off the network.

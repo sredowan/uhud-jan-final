@@ -7,23 +7,7 @@ const SEOMetaTags: React.FC = () => {
     useEffect(() => {
         if (!settings?.seo) return;
 
-        // Update document title
-        if (settings.seo.siteTitle) {
-            document.title = settings.seo.siteTitle;
-        }
-
-        // Update or create meta description
-        const metaDescription = settings.seo.metaDescription;
-        if (metaDescription) {
-            let meta = document.querySelector('meta[name="description"]');
-            if (!meta) {
-                meta = document.createElement('meta');
-                meta.setAttribute('name', 'description');
-                document.head.appendChild(meta);
-            }
-            meta.setAttribute('content', metaDescription);
-        }
-
+        // Each page sets its own title and description (lib/meta.ts). Only the icon is shared.
         // Update favicon
         const faviconUrl = settings.seo.favicon;
         if (faviconUrl) {

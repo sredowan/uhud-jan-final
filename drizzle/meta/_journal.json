@@ -15,6 +15,13 @@
       "when": 1797609595494,
       "tag": "0001_project_spellings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797748413164,
+      "tag": "0002_gallery_categories",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import * as schema from './schema';
 
 // Order matters: rows that others point to come first.
-const TABLES = ['user', 'account', 'projects', 'projectUnits', 'galleryItems', 'messages', 'siteSettings'] as const;
+const TABLES = ['user', 'account', 'projects', 'projectUnits', 'galleryCategories', 'galleryItems', 'messages', 'siteSettings'] as const;
 const DATE_FIELDS = ['createdAt', 'updatedAt', 'date'];
 
 /**

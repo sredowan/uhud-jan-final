@@ -1,4 +1,4 @@
-import { mysqlTable, varchar, timestamp, boolean, int, json, text } from 'drizzle-orm/mysql-core';
+import { mysqlTable, varchar, timestamp, boolean, int, json, text, date } from 'drizzle-orm/mysql-core';
 import { relations } from 'drizzle-orm';
 
 export const user = mysqlTable('user', {
@@ -80,7 +80,17 @@ export const galleryItems = mysqlTable('gallery_items', {
     id: varchar('id', { length: 36 }).primaryKey(),
     url: text('url').notNull(),
     caption: text('caption'),
-    category: varchar('category', { length: 100 }),
+    category: varchar('category', { length: 100 }), // Unused. Kept so old databases still match.
+    // A photo belongs to one project or one category. Neither means it is not sorted yet.
+    projectId: varchar('projectId', { length: 36 }),
+    categoryId: varchar('categoryId', { length: 36 }),
+    takenAt: date('takenAt', { mode: 'string' }),
+    createdAt: timestamp('createdAt').defaultNow(),
+});
+
+export const galleryCategories = mysqlTable('gallery_categories', {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    name: varchar('name', { length: 100 }).notNull(),
     createdAt: timestamp('createdAt').defaultNow(),
 });
 

@@ -5,6 +5,8 @@ import { useProjects } from '../context/ProjectContext';
 import ProjectCard from '../components/ProjectCard';
 import { usePageMeta } from '../lib/meta';
 import StatusTag from '../components/StatusTag';
+import { PhotoTimeline } from '../components/Photos';
+import { byMonth } from '../lib/gallery';
 import WhatsAppIcon from '../components/WhatsAppIcon';
 import { bedroomRange, formatSize, mapsLink, parseDescription, sizeRange, sortUnits, telLink, whatsappLink } from '../lib/site';
 
@@ -20,7 +22,7 @@ const amenityIcon = (name: string) => {
 
 const ProjectDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { getProject, projects, settings, loading, error } = useProjects();
+  const { getProject, projects, gallery, settings, loading, error } = useProjects();
   const [activeUnit, setActiveUnit] = useState(0);
   const viewer = useRef<HTMLDialogElement>(null);
 
@@ -51,6 +53,7 @@ const ProjectDetails: React.FC = () => {
   const others = projects.filter(p => p.id !== project.id).slice(0, 3);
   const whatsapp = whatsappLink(settings, `Assalamu alaikum, I would like to know more about ${project.title}${unit ? ` (${unit.name})` : ''}.`);
   const visitLink = `/contact?project=${encodeURIComponent(project.title)}`;
+  const months = byMonth(gallery.filter(g => g.projectId === project.id));
   const price = project.price && !/contact/i.test(project.price) ? project.price : 'On request';
 
   const facts = [
@@ -216,6 +219,14 @@ const ProjectDetails: React.FC = () => {
           </aside>
         </div>
       </section>
+
+      {months.length > 0 && (
+        <section aria-labelledby="progress-heading" className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
+          <h2 id="progress-heading" className="display text-4xl text-bottle sm:text-5xl">{project.status === 'Completed' ? 'How it was built' : 'Progress, month by month'}</h2>
+          <div className="mt-10"><PhotoTimeline months={months.slice(0, 3)} /></div>
+          {months.length > 3 && <Link to={`/gallery?show=project:${project.id}`} className="btn btn-outline mt-10 text-bottle">See all {months.length} months</Link>}
+        </section>
+      )}
 
       {others.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">

@@ -25,7 +25,16 @@ export interface Project {
 export interface GalleryItem {
   id: string;
   url: string;
-  caption?: string;
+  caption?: string | null;
+  projectId?: string | null;
+  categoryId?: string | null;
+  takenAt?: string | null; // YYYY-MM-DD
+  createdAt?: string;
+}
+
+export interface GalleryCategory {
+  id: string;
+  name: string;
 }
 
 export interface ContactMessage {

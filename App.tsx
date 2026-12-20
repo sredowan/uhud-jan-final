@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ProjectProvider } from './context/ProjectContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -19,6 +19,8 @@ import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // The admin and its sign-in page have their own layout, without the public menu and footer.
+  if (/^\/(admin|login)/.test(useLocation().pathname)) return <>{children}</>;
   return (
     <div className="flex flex-col min-h-screen font-sans">
       <Navbar />

@@ -256,3 +256,20 @@ dialog.plan-viewer { max-width: 100vw; max-height: 100vh; width: 100vw; height: 
   .walk-ground { height: 4.05rem; }
   .walk-building { max-height: calc(100svh - 10rem); }
 }
+
+/* Admin */
+.admin-modal { width: calc(100% - 2rem); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 0; border-radius: 1rem; background: #fff; color: #1c2a24; overflow-y: auto; box-shadow: 0 30px 80px rgb(10 40 25 / 0.35); }
+.admin-modal::backdrop { background: rgb(10 30 20 / 0.55); }
+.admin-note { position: fixed; inset: auto auto 6rem 50%; translate: -50% 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; width: max-content; max-width: min(34rem, calc(100vw - 2rem)); }
+@media (min-width: 1024px) { .admin-note { bottom: 2rem; translate: calc(-50% + 8rem) 0; } }
+
+/* Gallery: full-size photos, and a project's months along a line */
+.photo-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(6 26 17 / 0.96); color: #fff; }
+.photo-timeline > li { position: relative; padding: 0 0 3.5rem 2rem; border-left: 2px solid rgb(10 61 38 / 0.22); }
+.photo-timeline > li:last-child { padding-bottom: 0; }
+.photo-timeline > li::before { content: ''; position: absolute; left: -0.5rem; top: 0.75rem; width: 0.875rem; height: 0.875rem; border-radius: 50%; background: #018c45; }
+.photo-month { margin-bottom: 1.25rem; }
+@media (min-width: 1024px) {
+  .photo-timeline > li { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 2rem; }
+  .photo-month { position: sticky; top: 6.5rem; align-self: start; }
+}
