@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, ArrowUpDown, Car, Check, MapPin, Maximize2, Phone, PhoneCall, ShieldCheck, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, Car, Check, MapPin, Phone, PhoneCall, ShieldCheck, Zap } from 'lucide-react';
 import { useProjects } from '../context/ProjectContext';
 import ProjectCard from '../components/ProjectCard';
 import { usePageMeta } from '../lib/meta';
@@ -8,6 +8,7 @@ import StatusTag from '../components/StatusTag';
 import { PhotoTimeline } from '../components/Photos';
 import { byMonth } from '../lib/gallery';
 import WhatsAppIcon from '../components/WhatsAppIcon';
+import PlanFigure from '../components/PlanFigure';
 import { bedroomRange, formatSize, mapsLink, parseDescription, sizeRange, sortUnits, telLink, whatsappLink } from '../lib/site';
 
 const amenityIcon = (name: string) => {
@@ -24,7 +25,6 @@ const ProjectDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { getProject, projects, gallery, settings, loading, error } = useProjects();
   const [activeUnit, setActiveUnit] = useState(0);
-  const viewer = useRef<HTMLDialogElement>(null);
 
   useEffect(() => setActiveUnit(0), [id]);
 
@@ -54,6 +54,7 @@ const ProjectDetails: React.FC = () => {
   const whatsapp = whatsappLink(settings, `Assalamu alaikum, I would like to know more about ${project.title}${unit ? ` (${unit.name})` : ''}.`);
   const visitLink = `/contact?project=${encodeURIComponent(project.title)}`;
   const months = byMonth(gallery.filter(g => g.projectId === project.id));
+  const floorPlans = (project.buildingPlans || []).filter(p => p.image);
   const price = project.price && !/contact/i.test(project.price) ? project.price : 'On request';
 
   const facts = [
@@ -126,12 +127,7 @@ const ProjectDetails: React.FC = () => {
 
           <div className="mt-8 grid items-start gap-10 lg:grid-cols-[1.9fr_1fr] lg:gap-14">
             {unit.floorPlanImage ? (
-              <button onClick={() => viewer.current?.showModal()} className="group block w-full cursor-zoom-in border border-ink/15 bg-white">
-                <img src={unit.floorPlanImage} alt={`Floor plan of ${unit.name}`} className="w-full" />
-                <span className="flex items-center justify-center gap-2 border-t border-ink/15 bg-white px-3 py-2.5 font-medium text-bottle group-hover:underline">
-                  <Maximize2 className="h-4 w-4" aria-hidden="true" /> View larger
-                </span>
-              </button>
+              <PlanFigure key={unit.floorPlanImage} src={unit.floorPlanImage} alt={`Floor plan of ${unit.name} at ${project.title}, ${formatSize(unit.size)}`} />
             ) : (
               <div className="flex min-h-[18rem] flex-col items-start justify-center bg-sky-light p-8 sm:p-12">
                 <p className="text-2xl font-semibold text-ink">The {unit.name} plan is not online yet</p>
@@ -162,13 +158,16 @@ const ProjectDetails: React.FC = () => {
               <p className="mt-5 text-muted">Want a different layout? Ask us early and we can look at changes to the interior.</p>
             </div>
           </div>
+        </section>
+      )}
 
-          <dialog data-lenis-prevent ref={viewer} className="plan-viewer" aria-label={`Floor plan of ${unit.name}`} onClick={e => e.target === viewer.current && viewer.current?.close()}>
-            <button onClick={() => viewer.current?.close()} className="fixed right-4 top-4 z-10 inline-flex items-center gap-2 rounded-full bg-bottle px-5 py-2.5 font-semibold text-white">
-              <X className="h-5 w-5" aria-hidden="true" /> Close
-            </button>
-            {unit.floorPlanImage && <img src={unit.floorPlanImage} alt={`Floor plan of ${unit.name}`} className="mx-auto h-full min-w-[56rem] max-w-none object-contain lg:min-w-0 lg:w-full" />}
-          </dialog>
+      {floorPlans.length > 0 && (
+        <section id="floors" aria-labelledby="floors-heading" className={`mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8 ${unit ? '' : 'pt-20'}`}>
+          <h2 id="floors-heading" className="display text-4xl text-bottle sm:text-5xl">The whole floor</h2>
+          <p className="mt-3 max-w-2xl text-lg text-muted">See where each home sits beside the lift and stairs, and how the building meets the road.</p>
+          <div className={`mt-8 grid items-start gap-10 ${floorPlans.length > 1 ? 'md:grid-cols-2' : 'lg:w-2/3'}`}>
+            {floorPlans.map(p => <PlanFigure key={p.image} src={p.image} alt={`${p.title || 'Floor plan'}, ${project.title}`} caption={p.title} />)}
+          </div>
         </section>
       )}
 

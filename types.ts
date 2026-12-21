@@ -8,6 +8,12 @@ export interface UnitConfig {
   floorPlanImage?: string;
 }
 
+/** A plan of a whole floor, such as the typical floor or the ground-floor parking. */
+export interface BuildingPlan {
+  title: string;
+  image: string;
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -19,6 +25,7 @@ export interface Project {
   logoUrl?: string;
   units: UnitConfig[];
   buildingAmenities: string[];
+  buildingPlans?: BuildingPlan[];
   order?: number;
 }
 

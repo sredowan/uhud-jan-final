@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useProjects } from '../context/ProjectContext';
 import NightHero from '../components/NightHero';
 import ProjectWalk from '../components/ProjectWalk';
-import PlanTour from '../components/PlanTour';
+import PlanChooser from '../components/PlanChooser';
 import ScrollPhoto from '../components/ScrollPhoto';
 import OpeningPhoto from '../components/OpeningPhoto';
 import WhatsAppIcon from '../components/WhatsAppIcon';
@@ -27,7 +27,6 @@ const Home: React.FC = () => {
   const { projects, settings } = useProjects();
   const { homePage, content, contact } = settings;
   const whatsapp = whatsappLink(settings, 'Assalamu alaikum, I would like to know more about your apartments.');
-  const planProject = projects.find(p => p.id === '0eKXTEZBVrZV4b71gl4q');
 
   usePageMeta(
     settings.seo?.siteTitle || 'Apartments in Dhaka | Uhud Builders Ltd',
@@ -62,7 +61,7 @@ const Home: React.FC = () => {
 
       {projects.length > 0 && <ProjectWalk projects={projects.slice(0, 5)} />}
 
-      <PlanTour projectId={planProject?.id} />
+      <PlanChooser projects={projects} />
 
       <OpeningPhoto
         src="/images/site/interior.webp"

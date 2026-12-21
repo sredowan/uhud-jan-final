@@ -59,6 +59,8 @@ export const projects = mysqlTable('projects', {
     imageUrl: text('imageUrl').notNull(),
     logoUrl: text('logoUrl'),
     buildingAmenities: json('buildingAmenities').$type<string[]>(),
+    // Plans of a whole floor, such as the typical floor or the ground-floor parking: [{ title, image }]
+    buildingPlans: json('buildingPlans').$type<{ title: string; image: string }[]>(),
     order: int('order').default(0),
     createdAt: timestamp('createdAt').defaultNow(),
     updatedAt: timestamp('updatedAt').defaultNow(),

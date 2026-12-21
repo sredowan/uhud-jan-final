@@ -51,6 +51,16 @@ const safeParseJSON = (val: any) => {
     return Array.isArray(val) ? val : [];
 };
 
+/** Whole-floor plans as the database should store them: a JSON list of { title, image }, or undefined to leave them alone. */
+const cleanBuildingPlans = (val: any): string | undefined => {
+    if (val === undefined) return undefined;
+    const list = (Array.isArray(val) ? val : safeParseJSON(val))
+        .filter((p: any) => p && typeof p.image === 'string' && p.image.trim())
+        .slice(0, 20)
+        .map((p: any) => ({ title: String(p.title ?? '').trim().slice(0, 200), image: p.image.trim() }));
+    return JSON.stringify(list);
+};
+
 // 2. Database Init
 let db;
 let pool;
@@ -156,6 +166,7 @@ app.get('/api/projects', ensureDb, async (req, res) => {
         const projectsWithUnits = projectsData.map(project => ({
             ...project,
             buildingAmenities: safeParseJSON(project.buildingAmenities),
+            buildingPlans: safeParseJSON(project.buildingPlans),
             units: unitsData
                 .filter(unit => unit.projectId === project.id)
                 .map(unit => ({
@@ -191,7 +202,8 @@ app.post('/api/projects', ensureDb, requireAdmin, async (req, res) => {
 
         const preparedProject = {
             ...projectData,
-            buildingAmenities: amenitiesValue
+            buildingAmenities: amenitiesValue,
+            buildingPlans: cleanBuildingPlans(projectData.buildingPlans) ?? '[]',
         };
 
         const [last] = await db.select({ n: sql<number>`max(${schema.projects.order})` }).from(schema.projects);
@@ -229,6 +241,7 @@ app.post('/api/projects', ensureDb, requireAdmin, async (req, res) => {
         res.json({
             ...newProject,
             buildingAmenities: safeParseJSON(newProject.buildingAmenities),
+            buildingPlans: safeParseJSON(newProject.buildingPlans),
             units: projectUnits.map(u => ({ ...u, features: safeParseJSON(u.features) }))
         });
     } catch (err) {
@@ -276,6 +289,7 @@ app.put('/api/projects/:id', ensureDb, requireAdmin, async (req, res) => {
         if (safeData.imageUrl !== undefined) updatePayload.imageUrl = safeData.imageUrl;
         if (safeData.logoUrl !== undefined) updatePayload.logoUrl = safeData.logoUrl;
         if (safeData.order !== undefined) updatePayload.order = safeData.order;
+        if (safeData.buildingPlans !== undefined) updatePayload.buildingPlans = cleanBuildingPlans(safeData.buildingPlans);
 
         // Handle JSON field safely - avoid double-stringify
         if (safeData.buildingAmenities !== undefined) {
@@ -333,6 +347,7 @@ app.put('/api/projects/:id', ensureDb, requireAdmin, async (req, res) => {
         res.json({
             ...updatedProject,
             buildingAmenities: safeParseJSON(updatedProject.buildingAmenities),
+            buildingPlans: safeParseJSON(updatedProject.buildingPlans),
             units: projectUnits.map(u => ({ ...u, features: safeParseJSON(u.features) }))
         });
     } catch (err: any) {
@@ -397,7 +412,7 @@ const removeUnusedUpload = async (url: string) => {
     if (!name) return;
     const [photos, projects, units, settings] = await Promise.all([
         db.select({ a: schema.galleryItems.url }).from(schema.galleryItems),
-        db.select({ a: schema.projects.imageUrl, b: schema.projects.logoUrl, c: schema.projects.description }).from(schema.projects),
+        db.select({ a: schema.projects.imageUrl, b: schema.projects.logoUrl, c: schema.projects.description, d: schema.projects.buildingPlans }).from(schema.projects),
         db.select({ a: schema.projectUnits.floorPlanImage }).from(schema.projectUnits),
         db.select({ a: schema.siteSettings.settings }).from(schema.siteSettings),
     ]);

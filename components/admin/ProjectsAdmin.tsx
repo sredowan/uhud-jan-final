@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Images, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useProjects } from '../../context/ProjectContext';
-import { Project, UnitConfig } from '../../types';
+import { BuildingPlan, Project, UnitConfig } from '../../types';
 import StatusTag from '../StatusTag';
 import { Field, FormSection, ImageField, inputClass, PageTitle, SaveBar, useAdmin, useUnsaved } from './ui';
 
-const BLANK: Project = { id: '', title: '', location: '', price: '', description: '', status: 'Upcoming', imageUrl: '', logoUrl: '', units: [], buildingAmenities: [] };
+const BLANK: Project = { id: '', title: '', location: '', price: '', description: '', status: 'Upcoming', imageUrl: '', logoUrl: '', units: [], buildingAmenities: [], buildingPlans: [] };
 
 const ProjectForm: React.FC<{ project: Project; onClose: () => void }> = ({ project, onClose }) => {
   const { addProject, updateProject } = useProjects();
@@ -19,6 +19,8 @@ const ProjectForm: React.FC<{ project: Project; onClose: () => void }> = ({ proj
   useUnsaved(changed);
 
   const set = (fields: Partial<Project>) => setForm(prev => ({ ...prev, ...fields }));
+  const plans = form.buildingPlans || [];
+  const setPlan = (i: number, fields: Partial<BuildingPlan>) => set({ buildingPlans: plans.map((p, j) => j === i ? { ...p, ...fields } : p) });
   const setUnit = (i: number, fields: Partial<UnitConfig>) => setForm(prev => ({ ...prev, units: prev.units.map((u, j) => j === i ? { ...u, ...fields } : u) }));
   const addAmenity = () => {
     const name = amenity.trim();
@@ -29,6 +31,7 @@ const ProjectForm: React.FC<{ project: Project; onClose: () => void }> = ({ proj
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.imageUrl) return say('Add a main picture before saving.', true);
+    if (plans.some(p => !p.image)) return say('Add a picture to each whole-floor plan, or remove the ones you do not need.', true);
     setSaving(true);
     const ok = await run(() => form.id ? updateProject(form) : addProject(form), form.id ? `${form.title} saved` : `${form.title} added to the website`);
     setSaving(false);
@@ -83,6 +86,20 @@ const ProjectForm: React.FC<{ project: Project; onClose: () => void }> = ({ proj
         <button type="button" onClick={() => set({ units: [...form.units, { name: `Unit ${String.fromCharCode(65 + form.units.length % 26)}`, size: '', bedrooms: 3, bathrooms: 3, balconies: 2, features: [], floorPlanImage: '' }] })} className="btn btn-outline text-bottle"><Plus className="h-5 w-5" aria-hidden="true" /> Add a unit</button>
       </FormSection>
 
+      <FormSection title="Whole-floor plans" text="Optional. For example the typical floor showing every unit, or the ground floor with car parking. They show on the project page under the unit plans.">
+        {plans.map((p, i) => (
+          <fieldset key={i} className="rounded-xl bg-sky-light p-5">
+            <legend className="sr-only">{p.title || `Whole-floor plan ${i + 1}`}</legend>
+            <Field label="Name of the plan" hint="For example “Typical floor” or “Ground floor and car parking”."><input required maxLength={200} value={p.title} onChange={e => setPlan(i, { title: e.target.value })} className={inputClass} /></Field>
+            <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+              <ImageField label="Plan" value={p.image} onChange={image => setPlan(i, { image })} keepPng fit="contain" removable={false} />
+              <button type="button" onClick={() => set({ buildingPlans: plans.filter((_, j) => j !== i) })} className="inline-flex items-center gap-2 py-2 text-muted hover:text-[#b3261e]"><Trash2 className="h-4 w-4" aria-hidden="true" /> Remove plan</button>
+            </div>
+          </fieldset>
+        ))}
+        <button type="button" onClick={() => set({ buildingPlans: [...plans, { title: '', image: '' }] })} className="btn btn-outline text-bottle"><Plus className="h-5 w-5" aria-hidden="true" /> Add a whole-floor plan</button>
+      </FormSection>
+
       <FormSection title="In the building" text="Lift, generator, parking and so on.">
         {form.buildingAmenities.length > 0 && (
           <ul className="flex flex-wrap gap-2">
@@ -111,7 +128,7 @@ const ProjectsAdmin: React.FC = () => {
   const [editing, setEditing] = useState<Project | null>(null);
 
   if (editing) return <ProjectForm project={editing} onClose={() => { setEditing(null); window.scrollTo(0, 0); }} />;
-  const edit = (p: Project) => { setEditing({ ...BLANK, ...p, price: p.price || '', logoUrl: p.logoUrl || '', units: p.units || [], buildingAmenities: p.buildingAmenities || [] }); window.scrollTo(0, 0); };
+  const edit = (p: Project) => { setEditing({ ...BLANK, ...p, price: p.price || '', logoUrl: p.logoUrl || '', units: p.units || [], buildingAmenities: p.buildingAmenities || [], buildingPlans: p.buildingPlans || [] }); window.scrollTo(0, 0); };
 
   const move = (i: number, by: number) => {
     const ids = projects.map(p => p.id);
